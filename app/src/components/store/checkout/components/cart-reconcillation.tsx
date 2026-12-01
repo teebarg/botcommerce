@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronDown, ChevronUp, Package, AlertTriangle } from "lucide-react";
 import type { Cart, CartItem } from "@/schemas";
 import { currency } from "@/utils";
@@ -10,17 +10,25 @@ interface OrderReconciliationProps {
     cart: Cart;
 }
 
+/**
+ * Mobile order summary (on larger screens the sidebar does this job).
+ * Collapsed by default so the payment choice stays near the top of the screen, but the total is always
+ * visible, and it opens itself when something needs attention (an item went out of stock).
+ */
 export function OrderReconciliation({ cart }: OrderReconciliationProps) {
-    const [expanded, setExpanded] = useState(true);
-
     const items = cart.items ?? [];
     const outOfStockItems = items.filter((item: CartItem) => item.variant?.status === "OUT_OF_STOCK");
     const isBlocked = outOfStockItems.length > 0;
+    const [expanded, setExpanded] = useState(isBlocked);
+
+    useEffect(() => {
+        if (isBlocked) setExpanded(true);
+    }, [isBlocked]);
 
     return (
-        <div className={cn("space-y-2 hidden md:hidden mb-2", isBlocked && "block")}>
+        <div className="space-y-2 md:hidden">
             {isBlocked && (
-                <div className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 flex items-start gap-3">
+                <div role="alert" className="rounded-xl border border-destructive/40 bg-destructive/5 px-4 py-3 flex items-start gap-3">
                     <AlertTriangle className="w-4 h-4 text-destructive shrink-0 mt-0.5" />
                     <div>
                         <p className="text-sm font-medium text-destructive">Action required</p>
@@ -37,10 +45,11 @@ export function OrderReconciliation({ cart }: OrderReconciliationProps) {
             <div className="rounded-xl border border-border bg-card overflow-hidden">
                 <button
                     type="button"
+                    aria-expanded={expanded}
                     onClick={() => setExpanded((p) => !p)}
                     className="w-full flex items-center justify-between px-4 py-3 text-left"
                 >
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
                         <Package className="w-4 h-4 text-muted-foreground shrink-0" />
                         <span className="text-sm font-medium">Order summary</span>
                         <span className="text-xs text-muted-foreground">
@@ -52,22 +61,23 @@ export function OrderReconciliation({ cart }: OrderReconciliationProps) {
                             </span>
                         )}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                         <span className="text-sm font-semibold">{currency(cart.total)}</span>
-                        {expanded
-                            ? <ChevronUp className="w-4 h-4 text-muted-foreground" />
-                            : <ChevronDown className="w-4 h-4 text-muted-foreground" />
-                        }
+                        {expanded ? (
+                            <ChevronUp className="w-4 h-4 text-muted-foreground" />
+                        ) : (
+                            <ChevronDown className="w-4 h-4 text-muted-foreground" />
+                        )}
                     </div>
                 </button>
 
                 <div className={cn("border-t border-border", !expanded && "hidden")}>
-                    <div className="flex-1 bg-card overflow-y-auto">
-                        {cart?.items?.map((item: CartItem) => (
+                    <div className="max-h-[45vh] overflow-y-auto bg-card">
+                        {items.map((item: CartItem) => (
                             <CartItemComponent key={item.variant_id} item={item} />
                         ))}
                     </div>
-                    <CartSummary cart={cart!} className="rounded-none border-none" />
+                    <CartSummary className="rounded-none border-0 border-t" />
                 </div>
             </div>
         </div>

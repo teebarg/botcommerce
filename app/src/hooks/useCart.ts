@@ -127,6 +127,50 @@ export const useUpdateCartDetails = () => {
     });
 };
 
+
+type SelectionVars = {
+    /** What gets sent to the server. */
+    update: CartUpdate;
+    /** What the UI should show immediately, before the server answers. */
+    patch?: Partial<Cart>;
+};
+
+/**
+ * Saves a checkout choice (delivery method, address, payment method) without making the
+ * customer wait: the cart cache is patched instantly, no success toast is shown, and the
+ * change is rolled back (with one error toast) only if the server rejects it.
+ */
+export const useCheckoutSelection = () => {
+    const queryClient = useQueryClient();
+
+    return useMutation({
+        mutationKey: ["checkout-selection"],
+        mutationFn: async ({ update }: SelectionVars) => await api.put<Cart>("/cart/", update),
+        onMutate: async ({ patch }) => {
+            await queryClient.cancelQueries({ queryKey: ["cart"] });
+            const previousCart = queryClient.getQueryData<Cart>(["cart"]);
+
+            if (previousCart && patch) {
+                queryClient.setQueryData<Cart>(["cart"], { ...previousCart, ...patch });
+            }
+
+            return { previousCart };
+        },
+        onError: (error: any, _vars, context) => {
+            if (context?.previousCart) {
+                queryClient.setQueryData<Cart>(["cart"], context.previousCart);
+            }
+            toast.error(error.message || "We couldn't save that. Please try again.");
+        },
+        onSettled: (_data, _error, vars) => {
+            queryClient.invalidateQueries({ queryKey: ["cart"] });
+            if (vars.update.shipping_address) {
+                queryClient.invalidateQueries({ queryKey: ["addresses"] });
+            }
+        },
+    });
+};
+
 export const useDeleteCartItem = () => {
     const queryClient = useQueryClient();
     return useMutation({
@@ -177,6 +221,7 @@ export const useApplyWalletCredit = () => {
         mutationFn: async () => api.post<Message>("/cart/apply-wallet", {}),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["user"] });
+            queryClient.invalidateQueries({ queryKey: ["cart"] });
             toast.success("Wallet credit applied");
         },
         onError: (error: any) => {
@@ -191,6 +236,7 @@ export const useRemoveWalletCredit = () => {
         mutationFn: async () => api.post<Message>("/cart/remove-wallet", {}),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ["user"] });
+            queryClient.invalidateQueries({ queryKey: ["cart"] });
             toast.success("Wallet credit removed");
         },
         onError: (error: any) => {

@@ -2,7 +2,7 @@ import React from "react";
 import { paymentInfoMap } from "@/utils/constants";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Cart, PaymentMethod } from "@/schemas";
-import { useUpdateCartDetails } from "@/hooks/useCart";
+import { useCheckoutSelection } from "@/hooks/useCart";
 import { PaystackPayment } from "@/components/store/payment/paystack-payment";
 import BankTransfer from "@/components/store/payment/bank-transfer";
 import Pickup from "@/components/store/payment/pickup";
@@ -11,41 +11,79 @@ import DiscountCode from "./discount-code";
 import CartContactForm from "../contact";
 import { ZeroPayment } from "../../payment/zero-payment";
 import WalletDeduction from "./wallet-deduction";
+import DeliverySummary from "./delivery-summary";
 import { OrderReconciliation } from "./cart-reconcillation";
 import { ShoppingBag } from "lucide-react";
 import { Link } from "@tanstack/react-router";
-
-const payMethods: { id: string; provider_id: PaymentMethod }[] = [
-    { id: "pickup", provider_id: PaymentMethod.CASH_ON_DELIVERY },
-    { id: "manual", provider_id: PaymentMethod.BANK_TRANSFER },
-    { id: "paystack", provider_id: PaymentMethod.PAYSTACK },
-];
 
 interface PaymentStepProps {
     cart: Cart | null;
     onBack?: () => void;
 }
 
-const PaymentStep: React.FC<PaymentStepProps> = ({ cart }) => {
+// Shown in this order; the first available one is pre-selected.
+const METHOD_ORDER: PaymentMethod[] = [PaymentMethod.PAYSTACK, PaymentMethod.BANK_TRANSFER, PaymentMethod.CASH_ON_DELIVERY];
+
+const METHOD_DESCRIPTION: Partial<Record<PaymentMethod, string>> = {
+    [PaymentMethod.PAYSTACK]: "Card, bank transfer or USSD · confirmed instantly",
+    [PaymentMethod.BANK_TRANSFER]: "Transfer from your bank app · we confirm it manually",
+};
+
+const PaymentStep: React.FC<PaymentStepProps> = ({ cart, onBack }) => {
     const { payment_paystack, payment_bank, payment_cash } = useConfig();
-    const updateCartDetails = useUpdateCartDetails();
-    const [selectedPaymentMethod, setSelectedPaymentMethod] = React.useState<PaymentMethod | null>(null);
+    const { mutate: saveSelection } = useCheckoutSelection();
+
     const hasOutOfStock = cart?.items?.some((item) => item.variant?.status === "OUT_OF_STOCK") ?? false;
     const isCartEmpty = (cart?.items?.length ?? 0) === 0;
-    const canContinue = Boolean(cart?.phone) && Boolean(cart?.payment_method) && !hasOutOfStock && !isCartEmpty;
+    const isFree = (cart?.total ?? 0) < 1;
 
-    const handleChange = (providerId: PaymentMethod) => {
-        setSelectedPaymentMethod(providerId);
-        updateCartDetails.mutate({ payment_method: providerId });
-    };
+    // Pay-at-pickup only makes sense when the customer is collecting in store.
+    const available = React.useMemo(
+        () =>
+            METHOD_ORDER.filter((method) => {
+                if (method === PaymentMethod.PAYSTACK) return payment_paystack === "true";
+                if (method === PaymentMethod.BANK_TRANSFER) return payment_bank === "true";
+                return payment_cash === "true" && cart?.shipping_method === "PICKUP";
+            }),
+        [payment_paystack, payment_bank, payment_cash, cart?.shipping_method]
+    );
+
+    const selectMethod = React.useCallback(
+        (method: PaymentMethod) => saveSelection({ update: { payment_method: method }, patch: { payment_method: method } }),
+        [saveSelection]
+    );
+
+    // Pre-select a valid payment method so the pay button is ready as soon as the screen opens.
+    // This also corrects a stale choice (e.g. "pay at pickup" left over after switching to home delivery).
+    // It runs once per set of available methods, so a failed save can't trigger a retry loop.
+    const lastAutoKey = React.useRef("");
+    const current = cart?.payment_method;
+    React.useEffect(() => {
+        if (isCartEmpty || isFree || available.length === 0) return;
+        const key = available.join(",");
+        if (lastAutoKey.current === key) return;
+        lastAutoKey.current = key;
+        if (!current || !available.includes(current)) selectMethod(available[0]);
+    }, [available, current, isCartEmpty, isFree, selectMethod]);
+
+    // Only ever show the pay button for a method that's actually valid right now.
+    const activeMethod = cart?.payment_method && available.includes(cart.payment_method) ? cart.payment_method : undefined;
+    const showPay = Boolean(cart) && !isCartEmpty && !hasOutOfStock && !isFree;
+
+    // Why the pay button is disabled (if it is), in plain words.
+    const blockReason = hasOutOfStock
+        ? "Remove out-of-stock items to continue"
+        : !cart?.phone
+          ? "Add your phone number to continue"
+          : !activeMethod
+            ? "Choose a payment method"
+            : null;
+    const canContinue = blockReason === null;
 
     return (
         <div className="flex-1 flex flex-col overflow-y-auto slide-in">
-            <div className="space-y-6 px-4">
-                <div className="text-center">
-                    <h2 className="text-xl font-bold">Payment Details</h2>
-                    <p className="text-muted-foreground text-sm">Complete your order</p>
-                </div>
+            <div className="space-y-4 px-4 pb-2">
+                <h2 className="text-lg font-bold">Review & pay</h2>
 
                 {isCartEmpty && (
                     <div className="rounded-xl border border-border bg-card px-4 py-6 flex flex-col items-center text-center gap-3">
@@ -65,75 +103,60 @@ const PaymentStep: React.FC<PaymentStepProps> = ({ cart }) => {
                     </div>
                 )}
 
-                {!isCartEmpty && (
+                {!isCartEmpty && cart && (
                     <>
-                        <DiscountCode />
-
-                        <WalletDeduction cart={cart!} />
-
+                        <OrderReconciliation cart={cart} />
+                        <DeliverySummary cart={cart} onChange={onBack} />
                         <CartContactForm />
+                        <DiscountCode />
+                        <WalletDeduction cart={cart} />
 
-                        {cart?.phone && <OrderReconciliation cart={cart} />}
-
-                        {!hasOutOfStock && cart?.phone && cart?.items?.length > 0 && (
-                            <div className="slide-in">
-                                {cart?.total! < 1 ? (
-                                    <ZeroPayment />
-                                ) : (
-                                    <div>
-                                        <div className="text-xs text-muted-foreground mb-1 ml-0.5">Choose your payment method.</div>
-                                        <RadioGroup
-                                            className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-4"
-                                            value={cart?.payment_method || ""}
-                                            onValueChange={(value: string) => {
-                                                handleChange(value as PaymentMethod);
-                                            }}
-                                        >
-                                            {payMethods.map((item: { id: string; provider_id: PaymentMethod }, idx: number) => {
-                                                if (
-                                                    (item.provider_id === PaymentMethod.CASH_ON_DELIVERY && payment_cash != "true") ||
-                                                    (item.provider_id === PaymentMethod.BANK_TRANSFER && payment_bank != "true") ||
-                                                    (item.provider_id === PaymentMethod.PAYSTACK && payment_paystack != "true") ||
-                                                    (cart?.shipping_method !== "PICKUP" && item.provider_id === PaymentMethod.CASH_ON_DELIVERY)
-                                                ) {
-                                                    return null;
-                                                }
-
-                                                return (
-                                                    <RadioGroupItem
-                                                        key={idx}
-                                                        loading={updateCartDetails.isPending && selectedPaymentMethod === item.provider_id}
-                                                        value={item.provider_id}
-                                                        variant="payment"
-                                                    >
-                                                        <div className="flex items-center gap-3">
-                                                            <div className="shrink-0">{paymentInfoMap[item.provider_id]?.icon}</div>
-                                                            <div className="text-left">
-                                                                <div className="font-semibold text-md">{paymentInfoMap[item.provider_id]?.title}</div>
-                                                                <div className="text-sm text-muted-foreground">
-                                                                    {paymentInfoMap[item.provider_id]?.description}
-                                                                </div>
-                                                            </div>
+                        {!hasOutOfStock &&
+                            (isFree ? (
+                                <ZeroPayment />
+                            ) : (
+                                <section className="slide-in space-y-2">
+                                    <h3 className="text-sm font-semibold">Pay with</h3>
+                                    <RadioGroup
+                                        className="grid grid-cols-1 md:grid-cols-3 gap-2"
+                                        value={activeMethod ?? ""}
+                                        onValueChange={(value: string) => selectMethod(value as PaymentMethod)}
+                                    >
+                                        {available.map((method) => (
+                                            <RadioGroupItem key={method} value={method} variant="payment">
+                                                <div className="flex items-center gap-3">
+                                                    <div className="shrink-0">{paymentInfoMap[method]?.icon}</div>
+                                                    <div className="text-left">
+                                                        <div className="flex items-center gap-2 flex-wrap">
+                                                            <span className="font-semibold text-md">{paymentInfoMap[method]?.title}</span>
+                                                            {method === PaymentMethod.PAYSTACK && available.length > 1 && (
+                                                                <span className="text-2xs font-medium uppercase tracking-wide bg-accent/10 text-accent px-1.5 py-0.5 rounded">
+                                                                    Fastest
+                                                                </span>
+                                                            )}
                                                         </div>
-                                                    </RadioGroupItem>
-                                                );
-                                            })}
-                                        </RadioGroup>
-                                    </div>
-                                )}
-                            </div>
-                        )}
+                                                        <div className="text-sm text-muted-foreground">
+                                                            {METHOD_DESCRIPTION[method] ?? paymentInfoMap[method]?.description}
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </RadioGroupItem>
+                                        ))}
+                                    </RadioGroup>
+                                </section>
+                            ))}
                     </>
                 )}
             </div>
-            {!hasOutOfStock && !isCartEmpty && cart?.payment_method === PaymentMethod.PAYSTACK && (
-                <PaystackPayment amount={cart.total} canContinue={canContinue} />
+
+            {showPay && cart && activeMethod === PaymentMethod.PAYSTACK && (
+                <PaystackPayment amount={cart.total} canContinue={canContinue} hint={blockReason} />
             )}
-            {!hasOutOfStock && !isCartEmpty && cart?.payment_method === PaymentMethod.BANK_TRANSFER && (
-                <BankTransfer amount={cart.total} canContinue={canContinue} />
+            {showPay && cart && activeMethod === PaymentMethod.BANK_TRANSFER && (
+                <BankTransfer amount={cart.total} canContinue={canContinue} hint={blockReason} />
             )}
-            {!hasOutOfStock && !isCartEmpty && cart?.payment_method === PaymentMethod.CASH_ON_DELIVERY && (
-                <Pickup amount={cart.total} canContinue={canContinue} />
+            {showPay && cart && activeMethod === PaymentMethod.CASH_ON_DELIVERY && (
+                <Pickup amount={cart.total} canContinue={canContinue} hint={blockReason} />
             )}
         </div>
     );

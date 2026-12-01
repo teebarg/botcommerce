@@ -37,14 +37,16 @@ const CartSummary: React.FC<{ className?: string; showSecured?: boolean }> = ({ 
                     <span className="text-muted-foreground">Shipping</span>
                     <span className="font-medium">{cart?.shipping_fee === 0 ? "Free" : `${currency(cart?.shipping_fee || 0)}`}</span>
                 </div>
-                <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Tax</span>
-                    <span className="font-medium">{currency(cart?.tax || 0)}</span>
-                </div>
+                {Boolean(cart?.tax) && (
+                    <div className="flex justify-between text-sm">
+                        <span className="text-muted-foreground">Tax</span>
+                        <span className="font-medium">{currency(cart?.tax || 0)}</span>
+                    </div>
+                )}
                 {Boolean(cart?.discount_amount) && (
                     <div className="flex justify-between text-sm">
-                        <span className="text-destructive">Sale discount</span>
-                        <span className="font-medium text-destructive">−{currency(cart?.discount_amount || 0)}</span>
+                        <span className="text-success">Discount</span>
+                        <span className="font-medium text-success">−{currency(cart?.discount_amount || 0)}</span>
                     </div>
                 )}
                 {Boolean(cart?.wallet_used) && (

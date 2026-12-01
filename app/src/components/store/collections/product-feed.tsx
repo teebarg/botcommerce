@@ -64,14 +64,14 @@ export function ProductFeed({ params }: Props) {
         <>
             <FloatingViewToggle view={view} onChange={setView} />
             <FloatingActionDeck />
-            <div className={cn(selectedItems.length > 0 && "pb-[calc(7rem+var(--bottom-nav-h,0px))]")}>
+            <div className={cn(selectedItems.length > 0 && "pb-[calc(var(--bottom-nav-h,0px))]")}>
                 <p className="mx-2 mb-2 rounded-lg bg-muted/70 px-3 py-2 text-xs text-muted-foreground">
                     Tap to add to cart · Hold an item for details
                 </p>
                 <InfiniteList hasMore={!!hasNextPage} isLoading={isFetchingNextPage} onLoadMore={fetchNextPage}>
                     <div
                         className={cn(
-                            "grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 py-2 gap-1 px-0.5",
+                            "grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1 px-0.5",
                             view === "list" ? "grid-cols-1" : "grid-cols-2"
                         )}
                     >
