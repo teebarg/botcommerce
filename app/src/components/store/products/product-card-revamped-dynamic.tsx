@@ -1,4 +1,4 @@
-import type React from "react";
+import React from "react";
 import type { ProductSearch } from "@/schemas/product";
 import { cn } from "@/utils/cn";
 import { Badge } from "@/components/ui/badge";
@@ -13,10 +13,10 @@ import { Link, useNavigate } from "@tanstack/react-router";
 interface ProductCardProps {
     product: ProductSearch;
     className?: string;
-    onClick?: () => void;
+    onClick?: (product: ProductSearch) => void;
     selected?: boolean;
-    onSelect?: () => void;
-    onChoose?: () => void;
+    onSelect?: (product: ProductSearch) => void;
+    onChoose?: (product: ProductSearch) => void;
     priority?: boolean;
 }
 
@@ -35,9 +35,9 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, className, onClick, 
     const hasChoices = productOptions(product).length > 0 && (product.variants?.length ?? 0) > 1;
 
     const activate = useCallback(() => {
-        if (hasChoices) onChoose?.();
-        else onSelect?.();
-    }, [hasChoices, onChoose, onSelect]);
+        if (hasChoices) onChoose?.(product);
+        else onSelect?.(product);
+    }, [hasChoices, onChoose, onSelect, product]);
 
     const cancelLongPress = useCallback(() => {
         if (pressTimer.current !== null) {
@@ -103,7 +103,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, className, onClick, 
             <Link
                 to="/products/$slug"
                 params={{ slug: product.slug }}
-                preload="intent"
+                preload={false}
                 draggable={false}
                 onClick={handleLinkClick}
                 className={cn("absolute inset-0 z-[5] [-webkit-touch-callout:none]", !outOfStock && "cursor-pointer")}
@@ -124,15 +124,15 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, className, onClick, 
                     aria-pressed={selected}
                     onClick={activate}
                     className={cn("absolute right-2.5 top-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition-all",
-                        selected ? "border-emerald-700 bg-emerald-700 text-white" : "border-white/50 bg-black/30 text-white backdrop-blur-sm")}
+                        selected ? "border-emerald-700 bg-emerald-700 text-white" : "border-white/50 bg-black/50 text-white")}
                 >
                     {selected ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
                 </button>
             )}
 
             {!outOfStock && onClick && (
-                <button type="button" aria-label={`View photos of ${product.name}`} onClick={onClick}
-                    className="absolute right-2 bottom-2 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur-sm">
+                <button type="button" aria-label={`View photos of ${product.name}`} onClick={() => onClick(product)}
+                    className="absolute right-2 bottom-2 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white">
                     <Maximize2 className="h-4 w-4" />
                 </button>
             )}
@@ -152,4 +152,4 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, className, onClick, 
     );
 };
 
-export default ProductCard;
+export default React.memo(ProductCard);

@@ -4,7 +4,7 @@ import ProductCard from "@/components/store/products/product-card-revamped-dynam
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query";
 import { productFeedInfiniteQuery } from "@/queries/user.queries";
 import NoProductsFound from "@/components/store/products/no-products";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ImageLightbox, useLightbox } from "@/components/image-lightbox-revamp";
 import { useFeedUi } from "@/hooks/useFeedUi";
 import { QuickOrderBar } from "@/components/store/quick-order-bar";
@@ -51,10 +51,15 @@ export function ProductFeed({ params }: Props) {
         };
     }, [hideNav]);
 
-    const handleProductClick = (product: ProductSearch) => {
+    // Stable handlers: React.memo on ProductCard only helps if these keep the same identity across renders.
+    const toggleRef = useRef(toggle);
+    toggleRef.current = toggle;
+    const handleProductClick = useCallback((product: ProductSearch) => {
         setSelectedProduct(product);
         setOpen(true);
-    };
+    }, [setOpen]);
+    const handleSelect = useCallback((product: ProductSearch) => void toggleRef.current(toSelectedItem(product)), []);
+    const handleChoose = useCallback((product: ProductSearch) => setChoosingProduct(product), []);
 
     if (products.length === 0) {
         return <NoProductsFound />;
@@ -65,9 +70,6 @@ export function ProductFeed({ params }: Props) {
             <FloatingViewToggle view={view} onChange={setView} />
             <FloatingActionDeck />
             <div className={cn(selectedItems.length > 0 && "pb-[calc(var(--bottom-nav-h,0px))]")}>
-                <p className="mx-2 mb-2 rounded-lg bg-muted/70 px-3 py-2 text-xs text-muted-foreground">
-                    Tap to add to cart · Hold an item for details
-                </p>
                 <InfiniteList hasMore={!!hasNextPage} isLoading={isFetchingNextPage} onLoadMore={fetchNextPage}>
                     <div
                         className={cn(
@@ -80,10 +82,10 @@ export function ProductFeed({ params }: Props) {
                                 key={product.id}
                                 product={product}
                                 priority={index < 4}
-                                onClick={() => handleProductClick(product)}
+                                onClick={handleProductClick}
                                 selected={product.variants?.some((variant) => variantIds.has(variant.id)) ?? false}
-                                onSelect={() => toggle(toSelectedItem(product))}
-                                onChoose={() => setChoosingProduct(product)}
+                                onSelect={handleSelect}
+                                onChoose={handleChoose}
                             />
                         ))}
                     </div>

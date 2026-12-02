@@ -53,8 +53,8 @@ function Home() {
             </LazyInView>
 
             <LazyInView rootMargin="400px">
-                <div className="max-w-sxl mx-auto px-2">
-                    <div className="px-4 mb-4">
+                <div className="max-w-sxl mx-auto">
+                    <div className="px-1 mb-4">
                         <h2 className="font-display text-xl font-semibold">For You</h2>
                         <p className="text-xs text-muted-foreground">Personalized picks based on your style</p>
                     </div>

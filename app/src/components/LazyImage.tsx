@@ -38,7 +38,7 @@ export default function LazyImage({
                 sizes={sizes}
                 fittingType="fill"
                 onLoad={() => setLoaded(true)}
-                className={`h-full w-full object-cover transition-opacity duration-700 ${loaded ? "opacity-100" : "opacity-0"}`}
+                className={cn("h-full w-full object-cover transition-opacity duration-700", loaded ? "opacity-100" : "opacity-0")}
             />
         </div>
     );

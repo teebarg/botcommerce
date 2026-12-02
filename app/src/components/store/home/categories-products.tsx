@@ -8,7 +8,7 @@ import { categoriesProductsQuery } from "@/hooks/useProduct";
 export default function CategoriesWithProductsSection() {
     const { data } = useSuspenseQuery(categoriesProductsQuery());
     return (
-        <section className="max-w-sxl mx-auto px-2 py-6 space-y-8">
+        <section className="max-w-sxl mx-auto px-1 py-6 space-y-8">
             {data?.map((category: CategoriesWithProducts) => {
                 if (category.products.length === 0) return null;
                 return (

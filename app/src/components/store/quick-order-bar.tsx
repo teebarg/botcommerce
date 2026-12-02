@@ -91,7 +91,7 @@ export function QuickOrderBar({ items, onRemove, onQuantityChange, onClear, isSy
         <div
             ref={barRef}
             className={cn(
-                "fixed inset-x-0 bottom-[calc(var(--bottom-nav-h,0px)_*_var(--chrome-visible,1))] z-30 border-t border-border bg-background/95 px-3 py-3 shadow-[0_-8px_30px_rgba(0,0,0,0.06)] backdrop-blur supports-[backdrop-filter]:bg-background/85 transition-[bottom] duration-300 md:pb-[max(0.75rem,env(safe-area-inset-bottom))] [html[data-quick-order]_&]:pb-[max(0.75rem,env(safe-area-inset-bottom))] [html[data-chrome-hidden]_&]:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+                "fixed inset-x-0 bottom-[calc(var(--bottom-nav-h,0px)_*_var(--chrome-visible,1))] z-30 border-t border-border px-3 py-3 shadow-[0_-8px_30px_rgba(0,0,0,0.06)] glass supports-[backdrop-filter]:bg-background/85 transition-[bottom] duration-300 md:pb-[max(0.75rem,env(safe-area-inset-bottom))] [html[data-quick-order]_&]:pb-[max(0.75rem,env(safe-area-inset-bottom))] [html[data-chrome-hidden]_&]:pb-[max(0.75rem,env(safe-area-inset-bottom))]",
                 exiting ? "animate-quick-order-exit pointer-events-none" : "animate-quick-order-enter"
             )}
         >
