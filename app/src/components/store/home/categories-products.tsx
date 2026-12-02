@@ -8,11 +8,11 @@ import { categoriesProductsQuery } from "@/hooks/useProduct";
 export default function CategoriesWithProductsSection() {
     const { data } = useSuspenseQuery(categoriesProductsQuery());
     return (
-        <section className="max-w-sxl mx-auto px-2 py-6 space-y-8">
+        <section className="max-w-sxl mx-auto px-1 py-6 space-y-8">
             {data?.map((category: CategoriesWithProducts) => {
                 if (category.products.length === 0) return null;
                 return (
-                    <div key={category.id} className="space-y-4">
+                    <div key={category.id} className="space-y-2">
                         <div className="flex items-center justify-between">
                             <h3 className="font-display text-lg font-medium">{category.name}</h3>
                             <Link
@@ -25,7 +25,7 @@ export default function CategoriesWithProductsSection() {
                             </Link>
                         </div>
 
-                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2">
+                        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-1">
                             {category.products.map((product: ProductSearch) => (
                                 <ProductCard key={product.id} product={product} />
                             ))}

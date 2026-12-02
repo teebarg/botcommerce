@@ -1,58 +1,37 @@
-import { useState } from "react";
-import { Check, ChevronRight, ShieldCheck } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { ShieldCheck } from "lucide-react";
 import { currency } from "@/utils";
 import { usePlaceOrder } from "@/hooks/useCart";
+import { PayFooter } from "./pay-footer";
 
 interface PaystackPaymentProps {
     amount: number;
     canContinue: boolean;
+    hint?: string | null;
 }
 
-export function PaystackPayment({ amount, canContinue }: PaystackPaymentProps) {
-    const completeCart = usePlaceOrder();
-    const [loading, setLoading] = useState<boolean>(false);
-
-    const handlePayment = async () => {
-        setLoading(true);
-        completeCart.mutate();
-    };
+export function PaystackPayment({ amount, canContinue, hint }: PaystackPaymentProps) {
+    const placeOrder = usePlaceOrder();
 
     return (
         <>
-            <div className="px-4 mt-4">
+            <div className="px-4 mt-4 flex-1">
                 <div className="rounded-xl bg-card p-4">
-                    <div className="flex items-center gap-2 mb-3">
+                    <div className="flex items-center gap-2 mb-1.5">
                         <ShieldCheck className="h-4 w-4 text-primary" />
-                        <h4 className="text-sm font-medium">Pay with Paystack</h4>
+                        <h4 className="text-sm font-medium">Secure payment with Paystack</h4>
                     </div>
-                    <p className="text-sm text-muted-foreground mb-3">
-                        {`You'll be redirected to Paystack to complete payment, then brought right back here.`}
+                    <p className="text-sm text-muted-foreground">
+                        {`You'll pay on Paystack's secure page, then come straight back here. Your card details never touch our servers.`}
                     </p>
-                    <ul className="space-y-2">
-                        {["Card, bank transfer, or USSD", "Instant confirmation, no delays", "Your card details never touch our servers"].map(
-                            (item) => (
-                                <li key={item} className="flex items-center gap-2 text-sm text-muted-foreground">
-                                    <Check className="h-3.5 w-3.5 text-success shrink-0" />
-                                    {item}
-                                </li>
-                            )
-                        )}
-                    </ul>
                 </div>
             </div>
-            <div className="checkout-footer">
-                <Button
-                    disabled={loading || !canContinue}
-                    isLoading={loading}
-                    size="lg"
-                    onClick={handlePayment}
-                    className="rounded-full text-md font-semibold w-full md:w-auto md:px-10"
-                >
-                    Pay {currency(amount)} Now
-                    <ChevronRight className="h-4 w-4" />
-                </Button>
-            </div>
+            <PayFooter
+                label={`Pay ${currency(amount)}`}
+                isLoading={placeOrder.isPending}
+                disabled={!canContinue}
+                hint={hint}
+                onClick={() => placeOrder.mutate()}
+            />
         </>
     );
 }

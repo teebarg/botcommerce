@@ -36,7 +36,7 @@ const PendingPayment: React.FC<OrderConfirmationProps> = ({ order, onContinueSho
             </FadeInComponent>
 
             <FadeInComponent delay="100ms">
-                <BankDetails order_number={order.order_number} />
+                <BankDetails order_number={order.order_number} amount={order.total} />
             </FadeInComponent>
 
             {order?.payment_method === "BANK_TRANSFER" && (

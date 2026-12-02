@@ -5,10 +5,11 @@ import { Button } from "@/components/ui/button";
 import { useDeliveryOptions } from "@/hooks/useApi";
 import { currency } from "@/utils";
 import { type Cart, type DeliveryOption } from "@/schemas";
-import { useUpdateCartDetails } from "@/hooks/useCart";
+import { useCheckoutSelection } from "@/hooks/useCart";
 import { PageLoader } from "@/components/generic/page-loader";
 import PickupCard from "./pickup-card";
 import AddressStep from "./address-step";
+import { isDeliveryReady } from "./checkout-utils";
 
 interface DeliveryStepProps {
     cart: Cart;
@@ -18,26 +19,38 @@ interface DeliveryStepProps {
 const DeliveryStep: React.FC<DeliveryStepProps> = ({ cart, onComplete }) => {
     const { data, isPending } = useDeliveryOptions();
     const deliveryOptions = data?.filter((item: DeliveryOption) => item.is_active);
-    const updateCartDetails = useUpdateCartDetails();
-    const [selectedDeliveryMethod, setSelectedDeliveryMethod] = React.useState<DeliveryOption | null>(null);
+    const { mutate: saveSelection } = useCheckoutSelection();
+    const didAutoSelect = React.useRef(false);
+
+    const selectOption = React.useCallback(
+        (item: DeliveryOption) => {
+            // Optimistic updates are fine here because the server will recalculate the total and correct it if needed.
+            const total = cart.wallet_used > 0 ? cart.total : Math.max(0, cart.total - (cart.shipping_fee ?? 0) + item.amount);
+            saveSelection({
+                update: { shipping_method: item.id },
+                patch: { shipping_method: item.method, shipping_fee: item.amount, total },
+            });
+        },
+        [cart.total, cart.shipping_fee, cart.wallet_used, saveSelection]
+    );
+
+    // Start the customer with a sensible choice already made.
+    React.useEffect(() => {
+        if (didAutoSelect.current || !deliveryOptions?.length || cart.shipping_method) return;
+        didAutoSelect.current = true;
+        selectOption(deliveryOptions.find((o: DeliveryOption) => o.method !== "PICKUP") ?? deliveryOptions[0]);
+    }, [deliveryOptions, cart.shipping_method, selectOption]);
 
     const handleChange = (value: string) => {
-        const item: DeliveryOption | undefined = deliveryOptions?.find((item: DeliveryOption) => item.method == value);
-
-        if (!item) {
-            return;
-        }
-        setSelectedDeliveryMethod(item);
-        updateCartDetails.mutate({ shipping_method: item.id, shipping_fee: item.amount });
+        const item = deliveryOptions?.find((o: DeliveryOption) => o.method === value);
+        if (item) selectOption(item);
     };
 
-    const handleContinue = () => {
-        if (cart.shipping_method && onComplete) {
-            onComplete();
-        }
-    };
+    const canContinue = isDeliveryReady(cart);
 
-    const canContinue = cart.shipping_method == "PICKUP" || (Boolean(cart.shipping_method) && Boolean(cart.shipping_address));
+    let hint: string | null = null;
+    if (!cart.shipping_method) hint = "Choose how you'd like to receive your order";
+    else if (!canContinue) hint = "Add or choose a delivery address to continue";
 
     if (isPending) {
         return <PageLoader variant="radio" rows={4} className="px-4" />;
@@ -45,46 +58,41 @@ const DeliveryStep: React.FC<DeliveryStepProps> = ({ cart, onComplete }) => {
 
     return (
         <>
-            <div className="space-y-4 px-4 flex-1 slide-in overflow-auto">
-                <div className="text-center mb-8">
-                    <h2 className="text-xl font-bold">Choose Delivery</h2>
-                    <p className="text-muted-foreground text-sm">How would you like to receive your order?</p>
-                </div>
-
-                <RadioGroup value={cart.shipping_method} variant="delivery" onValueChange={(value: string) => handleChange(value)}>
-                    {deliveryOptions?.map((option, idx: number) => (
-                        <RadioGroupItem
-                            key={idx}
-                            loading={updateCartDetails.isPending && selectedDeliveryMethod === option}
-                            value={option.method}
-                            variant="delivery"
-                        >
-                            <div key={idx} className="flex items-center space-x-3 w-full">
-                                {option.method === "PICKUP" ? (
-                                    <Store className="h-5 w-5" />
-                                ) : option.method === "EXPRESS" ? (
-                                    <Zap className="h-5 w-5" />
-                                ) : (
-                                    <Truck className="h-5 w-5" />
-                                )}
-                                <div className="flex-1 text-left">
-                                    <h3 className="font-semibold text-md">{option.name}</h3>
-                                    <p className="text-muted-foreground text-xs">{option.duration}</p>
+            <div className="space-y-5 px-4 flex-1 slide-in overflow-auto pb-4">
+                <section className="space-y-3">
+                    <h2 className="text-lg font-bold">How should we get it to you?</h2>
+                    <RadioGroup value={cart.shipping_method ?? ""} variant="delivery" onValueChange={handleChange}>
+                        {deliveryOptions?.map((option: DeliveryOption) => (
+                            <RadioGroupItem key={option.id} value={option.method} variant="delivery">
+                                <div className="flex items-center space-x-3 w-full">
+                                    {option.method === "PICKUP" ? (
+                                        <Store className="h-5 w-5" />
+                                    ) : option.method === "EXPRESS" ? (
+                                        <Zap className="h-5 w-5" />
+                                    ) : (
+                                        <Truck className="h-5 w-5" />
+                                    )}
+                                    <div className="flex-1 text-left">
+                                        <h3 className="font-semibold text-md">{option.name}</h3>
+                                        <p className="text-muted-foreground text-xs">{option.duration}</p>
+                                    </div>
+                                    <p className="font-semibold">{option.amount === 0 ? "Free" : currency(option.amount)}</p>
                                 </div>
-                                <p className="font-semibold">{option.amount === 0 ? "Free" : currency(option.amount)}</p>
-                            </div>
-                        </RadioGroupItem>
-                    ))}
-                </RadioGroup>
-                {cart?.shipping_method === "PICKUP" && <PickupCard />}
-                {["STANDARD", "EXPRESS"].includes(cart?.shipping_method ?? "") && <AddressStep address={cart.shipping_address} />}
+                            </RadioGroupItem>
+                        ))}
+                    </RadioGroup>
+                </section>
+
+                {cart.shipping_method === "PICKUP" && <PickupCard />}
+                {(cart.shipping_method === "STANDARD" || cart.shipping_method === "EXPRESS") && <AddressStep cart={cart} />}
             </div>
-            <div className="sheet-footer sticky bottom-0 !pb-[calc(var(--sab)+1rem)]">
+
+            <div className="sheet-footer sticky bottom-0 !pb-[calc(var(--sab)+1rem)] flex-col md:flex-row md:items-center">
+                {hint && <p className="text-xs text-muted-foreground text-center md:text-right md:flex-1">{hint}</p>}
                 <Button
                     size="lg"
-                    onClick={handleContinue}
-                    disabled={updateCartDetails.isPending || !canContinue}
-                    isLoading={updateCartDetails.isPending}
+                    onClick={() => canContinue && onComplete?.()}
+                    disabled={!canContinue}
                     className="rounded-full text-sm font-semibold w-full md:w-auto md:px-10"
                 >
                     Continue to payment

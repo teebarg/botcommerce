@@ -1,190 +1,155 @@
-import type React from "react";
+import React from "react";
 import type { ProductSearch } from "@/schemas/product";
-import { Link } from "@tanstack/react-router";
-import { currency } from "@/utils";
 import { cn } from "@/utils/cn";
 import { Badge } from "@/components/ui/badge";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { Check, Maximize2, Plus } from "lucide-react";
-import { AddToCartButton } from "./AddToCartButton";
-import { defaultVariant, getPriceInfo, variantLabel } from "@/lib/variant";
-import { WishlistButton } from "./WishlistButton";
+import { getPriceInfo, productOptions } from "@/lib/variant";
 import LazyImage from "@/components/LazyImage";
+import { PriceLabel } from "../price-label";
+import { useProductAttributes } from "@/hooks/useProductAttributes";
+import { Link, useNavigate } from "@tanstack/react-router";
 
 interface ProductCardProps {
     product: ProductSearch;
     className?: string;
-    /** Opens the image lightbox */
-    onClick?: () => void;
-    /** Quick-order mode: tapping the card selects it instead of opening the product */
-    selectable?: boolean;
+    onClick?: (product: ProductSearch) => void;
     selected?: boolean;
-    onSelect?: () => void;
+    onSelect?: (product: ProductSearch) => void;
+    onChoose?: (product: ProductSearch) => void;
+    priority?: boolean;
 }
 
-type FitMode = "cover" | "contain";
-
-const ProductCard: React.FC<ProductCardProps> = ({ product, className, onClick, selectable = false, selected = false, onSelect }) => {
-    const [fitMode, setFitMode] = useState<FitMode>("cover");
-    const [mediaLoaded, setMediaLoaded] = useState<boolean>(false);
+/** Image-first card. Real <a href> for SEO; plain tap adds to cart; long press / Details / modified click open the page. */
+const ProductCard: React.FC<ProductCardProps> = ({ product, className, onClick, selected = false, onSelect, onChoose, priority = false }) => {
+    const { attributes } = useProductAttributes(product?.variants);
+    const navigate = useNavigate();
+    const pressTimer = useRef<number | null>(null);
+    const pressStart = useRef<{ x: number; y: number } | null>(null);
+    const suppressClick = useRef(false);
+    const lastPointerType = useRef<string>("mouse");
     const priceInfo = useMemo(() => getPriceInfo(product), [product]);
-    const { minPrice, maxCompareAtPrice, hasDiscount, maxDiscountPercent } = priceInfo;
+    const { hasDiscount, discountLabel } = priceInfo;
     const outOfStock = !product.in_stock;
     const showDiscountBadge = !outOfStock && hasDiscount;
+    const hasChoices = productOptions(product).length > 0 && (product.variants?.length ?? 0) > 1;
 
-    const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
-        const { naturalWidth, naturalHeight } = e.currentTarget;
-        if (naturalWidth && naturalHeight) {
-            const isLandscape = naturalWidth > naturalHeight;
-            setFitMode(isLandscape ? "contain" : "cover");
+    const activate = useCallback(() => {
+        if (hasChoices) onChoose?.(product);
+        else onSelect?.(product);
+    }, [hasChoices, onChoose, onSelect, product]);
+
+    const cancelLongPress = useCallback(() => {
+        if (pressTimer.current !== null) {
+            window.clearTimeout(pressTimer.current);
+            pressTimer.current = null;
         }
-        setMediaLoaded(true);
+    }, []);
+    const startLongPress = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+        lastPointerType.current = event.pointerType;
+        if (event.pointerType !== "touch" || outOfStock) return;
+        if (event.target instanceof Element && event.target.closest("button")) return;
+        pressStart.current = { x: event.clientX, y: event.clientY };
+        suppressClick.current = false;
+        cancelLongPress();
+        pressTimer.current = window.setTimeout(() => {
+            suppressClick.current = true;
+            navigate({ to: "/products/$slug", params: { slug: product.slug } });
+        }, 520);
+    }, [cancelLongPress, navigate, outOfStock, product.slug]);
+    const moveLongPress = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
+        if (!pressStart.current) return;
+        if (Math.hypot(event.clientX - pressStart.current.x, event.clientY - pressStart.current.y) > 10) cancelLongPress();
+    }, [cancelLongPress]);
+    const endLongPress = useCallback(() => {
+        cancelLongPress();
+        pressStart.current = null;
+    }, [cancelLongPress]);
+    useEffect(() => endLongPress, [endLongPress]);
+
+    /** Plain pointer tap = add to cart. Everything else behaves like a normal link. */
+    const handleLinkClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
+        if (suppressClick.current) {
+            suppressClick.current = false;
+            event.preventDefault();
+            return;
+        }
+        const modified = event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0;
+        const keyboardOrAT = event.detail === 0; // Enter on a focused link / screen reader activation
+        if (modified || keyboardOrAT || outOfStock) return; // let the router navigate
+        event.preventDefault();
+        activate();
     };
 
-    const variant = useMemo(() => defaultVariant(product), [product]);
-
-    if (selectable) {
-        return (
-            <div
-                onClick={(e) => {
-                    e.preventDefault();
-                    if (!outOfStock) onSelect?.();
-                }}
-                className={outOfStock ? "relative opacity-60 grayscale" : "relative"}
-            >
-                <LazyImage src={product.image} alt={product.name} aspect="4/5" />
-                {outOfStock && (
-                    <div className="absolute inset-0 flex items-center justify-center">
-                        <span className="bg-foreground text-background text-xs font-medium px-3.5 py-1.5 rounded-full tracking-wide">Sold out</span>
-                    </div>
-                )}
-                {!outOfStock && (
-                    <span
-                        aria-hidden
-                        className={cn(
-                            "absolute right-2.5 top-2.5 flex h-9 w-9 items-center justify-center rounded-full border transition-all duration-200",
-                            selected ? "bg-emerald-800 text-white shadow-md" : "border-white/50 bg-black/25 text-white"
-                        )}
-                    >
-                        {selected ? <Check className="h-5 w-5" /> : <Plus className="h-5 w-5" />}
-                    </span>
-                )}
-                {!outOfStock && onClick && (
-                    <button
-                        type="button"
-                        aria-label="View photos"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            e.preventDefault();
-                            onClick();
-                        }}
-                        className="absolute bottom-2 right-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-black/40 text-white"
-                    >
-                        <Maximize2 className="h-4 w-4" />
-                    </button>
-                )}
-                <div className={cn("absolute bottom-0 inset-x-0 pt-4 pb-2 px-2 bg-gradient-to-t from-black/70 to-transparent")}>
-                    <div className="sr-only">{product.name}</div>
-                    {product?.is_new && (
-                        <Badge variant="destructive" className="w-fit uppercase tracking-wider" type="sm">
-                            New
-                        </Badge>
-                    )}
-                    <div className="flex items-start gap-1.5">
-                        <span className="text-white text-lg sm:text-xl font-medium drop-shadow-sm">{currency(minPrice)}</span>
-                        {showDiscountBadge && (
-                            <span className="bg-destructive text-destructive-foreground text-2xs font-medium px-1 py-0.5 rounded-full">
-                                -{maxDiscountPercent}% off
-                            </span>
-                        )}
-                    </div>
-                </div>
-            </div>
-        );
-    }
-
     return (
-        <Link
-            to="/products/$slug"
-            params={{ slug: product.slug }}
-            className={cn("block w-full rounded-xl overflow-hidden border border-border group", className)}
-            preload={false}
+        <div
+            id={`product-${product.id}`}
+            onPointerDown={startLongPress}
+            onPointerMove={moveLongPress}
+            onPointerUp={endLongPress}
+            onPointerCancel={endLongPress}
+            // Only block the native touch menu; keep right-click "open in new tab" on desktop
+            onContextMenu={(event) => { if (lastPointerType.current === "touch") event.preventDefault(); }}
+            className={cn(
+                "relative overflow-hidden bg-muted touch-pan-y select-none",
+                "transition-[box-shadow,transform] duration-200 active:scale-[0.985]",
+                outOfStock && "opacity-65 grayscale",
+                className,
+            )}
         >
-            <div className="relative aspect-gallery">
-                <div
-                    onClick={(e) => {
-                        if (outOfStock) return;
-                        e.stopPropagation();
-                        e.preventDefault();
-                        onClick?.();
-                    }}
-                    className="relative w-full h-full overflow-hidden bg-muted"
-                >
-                    {!mediaLoaded && <img src="/placeholder.jpg" alt="placeholder" className="absolute inset-0 w-full h-full object-cover" />}
-                    <img
-                        alt={product?.name || ""}
-                        src={product?.image}
-                        onLoad={handleImageLoad}
-                        loading="lazy"
-                        decoding="async"
-                        className={cn(
-                            "w-full h-full transition-opacity duration-500",
-                            fitMode === "cover" ? "object-cover" : "object-contain",
-                            mediaLoaded ? "opacity-100" : "opacity-0",
-                            outOfStock ? "cursor-pointer" : "cursor-zoom-in"
-                        )}
-                    />
+            <LazyImage src={product.image} alt={product.name} aspect="4/5.6" priority={priority} />
+
+            {/* Crawlable stretched link covering the card */}
+            <Link
+                to="/products/$slug"
+                params={{ slug: product.slug }}
+                preload={false}
+                draggable={false}
+                onClick={handleLinkClick}
+                className={cn("absolute inset-0 z-[5] [-webkit-touch-callout:none]", !outOfStock && "cursor-pointer")}
+            >
+                <span className="sr-only">{product.name}</span>
+            </Link>
+
+            {outOfStock && (
+                <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
+                    <span className="rounded-full bg-foreground px-3.5 py-1.5 text-xs font-medium tracking-wide text-background">Sold out</span>
                 </div>
+            )}
 
-                {showDiscountBadge && (
-                    <span className="absolute top-2 left-2 bg-destructive text-destructive-foreground text-2xs font-medium px-2 py-1 rounded-full">
-                        -{maxDiscountPercent}%
-                    </span>
-                )}
-                {product?.is_new && (
-                    <Badge
-                        variant="success"
-                        className={cn("absolute left-2 w-fit uppercase tracking-wider", showDiscountBadge ? "top-10" : "top-2")}
-                        type="sm"
-                    >
-                        New
-                    </Badge>
-                )}
-
-                {product.in_stock && <WishlistButton productId={product.id} className="absolute right-2.5 top-2.5 sm:right-3 sm:top-3" />}
-
-                {outOfStock && (
-                    <>
-                        <div className="absolute inset-0 bg-black/55" />
-                        <div className="absolute inset-0 flex items-center justify-center">
-                            <span className="bg-foreground text-background text-2xs font-medium px-3.5 py-1.5 rounded-full tracking-wide">
-                                Sold out
-                            </span>
-                        </div>
-                    </>
-                )}
-
-                <div
-                    className={cn(
-                        "absolute bottom-0 inset-x-0 pt-4 pb-2 px-2 bg-gradient-to-t",
-                        outOfStock ? "from-black/40 to-transparent" : "from-black/80 via-black/40 to-transparent"
-                    )}
+            {!outOfStock && (
+                <button
+                    type="button"
+                    aria-label={`${selected ? "Remove" : "Add"} ${product.name} ${selected ? "from cart" : "to cart"}`}
+                    aria-pressed={selected}
+                    onClick={activate}
+                    className={cn("absolute right-2.5 top-2.5 z-20 flex h-8 w-8 items-center justify-center rounded-full border shadow-sm transition-all",
+                        selected ? "border-emerald-700 bg-emerald-700 text-white" : "border-white/50 bg-black/50 text-white")}
                 >
-                    <div className="sr-only">{product.name}</div>
-                    {variantLabel(variant) && (
-                        <Badge variant="accent" className="w-fit uppercase tracking-wider" type="sm">
-                            {variantLabel(variant)}
-                        </Badge>
-                    )}
-                    <div className="flex items-start gap-1.5">
-                        <span className="text-white text-lg font-medium drop-shadow-sm">{currency(minPrice)}</span>
-                        {showDiscountBadge && <span className="text-white/55 text-xs line-through">{currency(maxCompareAtPrice)}</span>}
-                    </div>
+                    {selected ? <Check className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
+                </button>
+            )}
+
+            {!outOfStock && onClick && (
+                <button type="button" aria-label={`View photos of ${product.name}`} onClick={() => onClick(product)}
+                    className="absolute right-2 bottom-2 z-20 flex h-8 w-8 items-center justify-center rounded-full bg-black/50 text-white">
+                    <Maximize2 className="h-4 w-4" />
+                </button>
+            )}
+
+            <div className={cn("pointer-events-none absolute inset-x-0 bottom-0 z-10 px-2 pb-2 pt-10 bg-gradient-to-t from-black/85 via-black/45 to-transparent", outOfStock && "from-black/50")}>
+                {product.is_new && <Badge variant="success" className="mt-1 w-fit uppercase tracking-wider" type="sm">New</Badge>}
+                <div className="mt-1 flex flex-wrap gap-1">
+                    {attributes.slice(0, 3).map((attr: string, index: number) => <span key={index} className="rounded-xs bg-white/15 px-1.5 py-0.5 text-[9px] font-medium text-white/90">{attr}</span>)}
+                    {attributes.length > 3 && <span className="px-1 text-[9px] font-medium text-white/70">+{attributes.length - 3}</span>}
+                </div>
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                    <PriceLabel info={priceInfo} tone="light" size="lg" />
+                    {showDiscountBadge && <span className="rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-medium text-destructive-foreground">{discountLabel}</span>}
                 </div>
             </div>
-            <AddToCartButton product={product} productVariant={variant} />
-        </Link>
+        </div>
     );
 };
 
-export default ProductCard;
+export default React.memo(ProductCard);

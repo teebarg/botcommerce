@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, model_validator
 
 from app.models.category import Category
 from app.models.collection import Collection
@@ -14,9 +14,16 @@ class ProductImage(BaseModel):
     class Config:
         from_attributes = True
 
+class ProductOption(BaseModel):
+    name: str = Field(..., min_length=1, max_length=80)
+    values: List[str] = Field(..., min_length=1)
+
+
 class ProductVariant(BaseModel):
     id: int
+    product_id: Optional[int] = None
     sku: Optional[str] = None
+    status: Optional[str] = None
     price: float
     old_price: Optional[float] = 0.0
     inventory: int = 0
@@ -25,6 +32,7 @@ class ProductVariant(BaseModel):
     color: Optional[str] = None
     width: Optional[int] = None
     length: Optional[int] = None
+    attributes: dict[str, str] = Field(default_factory=dict)
 
     class Config:
         from_attributes = True
@@ -39,6 +47,7 @@ class VariantWithStatus(BaseModel):
     width: Optional[int] = None
     length: Optional[int] = None
     age: Optional[str] = None
+    attributes: Optional[dict[str, str]] = None
 
 class ProductCreate(BaseModel):
     name: Optional[str] = Field(None)
@@ -64,6 +73,7 @@ class Product(BaseModel):
     description: Optional[str] = None
     images: Optional[List[ProductImage]] = []
     variants: Optional[List[ProductVariant]] = None
+    options: List[ProductOption] = Field(default_factory=list)
     categories: Optional[List[Category]] = []
     collections: Optional[List[Collection]] = []
     active: Optional[bool] = True
@@ -89,11 +99,22 @@ class ProductSearch(BaseModel):
     active: Optional[bool] = True
     is_new: Optional[bool] = False
 
+class AvailableFilterValue(BaseModel):
+    value: str
+    count: int
+
+
+class AvailableFilter(BaseModel):
+    name: str
+    values: List[AvailableFilterValue]
+
+
 class FeedProducts(BaseModel):
     products: List[ProductSearch]
     total_count: int
     limit: int
     next_cursor: str | None
+    available_filters: List[AvailableFilter] = Field(default_factory=list)
 
 class IndexProducts(BaseModel):
     featured: List[ProductSearch]
@@ -101,6 +122,7 @@ class IndexProducts(BaseModel):
     trending: List[ProductSearch]
 
 class ProductImageMetadata(ProductCreate):
+    options: Optional[List[ProductOption]] = None
     variants: Optional[List[VariantWithStatus]] = None
 
 class ImageMetadata(BaseModel):
@@ -118,9 +140,32 @@ class ImageMetadata(BaseModel):
     price: Optional[float] = None
     old_price: Optional[float] = None
 
+class BulkVariantValue(BaseModel):
+    attributes: dict[str, str]
+    price: float = Field(..., gt=0)
+    old_price: Optional[float] = 0.0
+    inventory: int = Field(..., ge=0)
+
+
+class VariantStructure(BaseModel):
+    """One shared set of options and combinations, applied to every selected product."""
+    options: List[ProductOption] = Field(..., min_length=1)
+    variants: List[BulkVariantValue] = Field(..., min_length=1)
+
+
 class ImagesBulkUpdate(BaseModel):
     image_ids: List[int]
     data: ImageMetadata
+    variant_structure: Optional[VariantStructure] = None
+
+    @model_validator(mode="after")
+    def _pricing_is_either_simple_or_per_variant(self):
+        # Price and stock are set per combination when a variant structure is sent.
+        if self.variant_structure and any(
+            getattr(self.data, field) is not None for field in ("price", "old_price", "inventory")
+        ):
+            raise ValueError("Price, old price and inventory are set per variant when variants are supplied")
+        return self
 
 class ProductImageBulkUrls(BaseModel):
     urls: list[str]

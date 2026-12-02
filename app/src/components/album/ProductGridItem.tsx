@@ -26,9 +26,8 @@ export default function ProductGridItem({ product, isSelected, onToggle, onOpen 
                             onToggle(product.id);
                         }}
                         aria-label={isSelected ? "Remove from selection" : "Add to selection"}
-                        className={`absolute top-2 right-2 flex h-9 w-9 items-center justify-center rounded-full text-base backdrop-blur-md transition-all duration-300 ${
-                            isSelected ? "bg-emerald-800 text-white shadow-md" : "border border-white/40 bg-black/20 text-white"
-                        }`}
+                        className={`absolute top-2 right-2 flex h-9 w-9 items-center justify-center rounded-full text-base glass transition-all duration-300 ${isSelected ? "bg-emerald-800 text-white shadow-md" : "border border-white/40 bg-black/20 text-white"
+                            }`}
                     >
                         {isSelected ? "✓" : "+"}
                     </button>
@@ -39,7 +38,7 @@ export default function ProductGridItem({ product, isSelected, onToggle, onOpen 
                 </Badge>
 
                 {outOfStock && (
-                    <span className="absolute bottom-2 left-2 rounded-full bg-white/90 px-2.5 py-1 text-[10px] font-medium uppercase tracking-widest text-stone-900 backdrop-blur-sm">
+                    <span className="absolute bottom-2 left-2 rounded-full px-2.5 py-1 text-[10px] font-medium uppercase tracking-widest text-stone-900 glass">
                         Out of stock
                     </span>
                 )}

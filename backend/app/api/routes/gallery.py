@@ -212,6 +212,9 @@ async def bulk_update_products(
     if not payload.image_ids:
         raise HTTPException(status_code=400, detail="No image IDs provided")
 
+    # Reject a bad variant structure now, so the admin sees the error instead of a failed background job.
+    srv.validate_bulk_update(payload)
+
     images = await db.productimage.find_many(
         where={"id": {"in": payload.image_ids}},
         include={"product": {"include": {"variants": True}}},

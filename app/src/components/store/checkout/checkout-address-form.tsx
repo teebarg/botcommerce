@@ -2,50 +2,60 @@ import type React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
+import { useSuspenseQuery } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { states } from "@/components/store/collections/data";
-import { useUpdateCartDetails } from "@/hooks/useCart";
-import { addressSchema, type CartUpdate } from "@/schemas";
+import { useCheckoutSelection } from "@/hooks/useCart";
+import { meQuery } from "@/queries/user.queries";
+import { addressSchema, type Cart, type CartUpdate } from "@/schemas";
 import { formatPhone } from "@/lib/validation";
 
 type FormValues = z.infer<typeof addressSchema>;
 
 type Props = {
+    cart?: Pick<Cart, "phone">;
     onClose?: () => void;
+    /** Rendered directly on the page (first order) rather than inside a sheet. */
+    inline?: boolean;
 };
 
-const CheckoutAddressForm: React.FC<Props> = ({ onClose }) => {
-    const updateCartDetails = useUpdateCartDetails();
+const CheckoutAddressForm: React.FC<Props> = ({ cart, onClose, inline = false }) => {
+    const { mutateAsync, isPending } = useCheckoutSelection();
+    const { data: me } = useSuspenseQuery(meQuery());
+
+    const knownPhone = cart?.phone || me?.phone || "";
 
     const form = useForm<FormValues>({
         resolver: zodResolver(addressSchema),
         defaultValues: {
-            first_name: "",
-            last_name: "",
+            first_name: me?.first_name ?? "",
+            last_name: me?.last_name ?? "",
             address_1: "",
             state: "Lagos",
-            phone: "",
+            phone: knownPhone ? formatPhone(knownPhone) : "",
         },
     });
 
     const onSubmit = async (values: FormValues) => {
         const payload: CartUpdate = {
-            shipping_address: {
-                ...values,
-            },
+            shipping_address: { ...values },
+            ...(cart?.phone ? {} : { phone: values.phone }),
         };
-        updateCartDetails.mutateAsync(payload).then(() => {
+
+        try {
+            await mutateAsync({ update: payload });
             onClose?.();
-        });
+        } catch {
+        }
     };
 
     return (
         <Form {...form}>
-            <form className="flex-1 flex flex-col overflow-hidden" onSubmit={form.handleSubmit(onSubmit)}>
-                <div className="space-y-4 px-3 flex-1 overflow-y-auto pb-4">
+            <form className={inline ? "space-y-4" : "flex-1 flex flex-col overflow-hidden"} onSubmit={form.handleSubmit(onSubmit)}>
+                <div className={inline ? "space-y-4" : "space-y-4 px-3 flex-1 overflow-y-auto pb-4"}>
                     <div className="grid grid-cols-2 gap-3">
                         <FormField
                             control={form.control}
@@ -120,12 +130,13 @@ const CheckoutAddressForm: React.FC<Props> = ({ onClose }) => {
                         name="phone"
                         render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Phone</FormLabel>
+                                <FormLabel>Phone number</FormLabel>
                                 <FormControl>
                                     <Input
                                         {...field}
+                                        inputMode="tel"
                                         autoComplete="tel"
-                                        placeholder="+2348012345678"
+                                        placeholder="0803 123 4567"
                                         onChange={(e) => field.onChange(formatPhone(e.target.value))}
                                     />
                                 </FormControl>
@@ -134,14 +145,21 @@ const CheckoutAddressForm: React.FC<Props> = ({ onClose }) => {
                         )}
                     />
                 </div>
-                <div className="sheet-footer">
-                    <Button type="button" variant="outline" onClick={onClose}>
-                        Cancel
+
+                {inline ? (
+                    <Button type="submit" className="w-full rounded-full" disabled={isPending} isLoading={isPending}>
+                        Save address
                     </Button>
-                    <Button type="submit" disabled={updateCartDetails.isPending} isLoading={updateCartDetails.isPending}>
-                        Continue
-                    </Button>
-                </div>
+                ) : (
+                    <div className="sheet-footer">
+                        <Button type="button" variant="outline" onClick={onClose}>
+                            Cancel
+                        </Button>
+                        <Button type="submit" disabled={isPending} isLoading={isPending}>
+                            Save address
+                        </Button>
+                    </div>
+                )}
             </form>
         </Form>
     );

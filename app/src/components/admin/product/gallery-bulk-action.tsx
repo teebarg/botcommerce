@@ -1,6 +1,6 @@
-import { Trash2, Edit3, X, MessageSquare, GalleryThumbnails } from "lucide-react";
+import { Trash2, Edit3, X, MessageSquare, Album } from "lucide-react";
 import { useOverlayTriggerState } from "react-stately";
-import { BulkImageSheetForm } from "./bulk-image-form-sheet";
+import { BulkImageSheetForm, type SelectionSummary } from "./bulk-image-form-sheet";
 import { Button } from "@/components/ui/button";
 import Overlay from "@/components/overlay";
 import { ConfirmDrawer } from "@/components/generic/confirm-drawer";
@@ -13,6 +13,7 @@ interface ProductBulkActionsProps {
     selectedCount: number;
     selectedImageIds: number[];
     selectedProductIds?: number[];
+    selectionSummary: SelectionSummary;
     onDelete?: () => void;
     onClearSelection: () => void;
     isLoading?: boolean;
@@ -22,6 +23,7 @@ export const ProductBulkActions = ({
     selectedCount,
     selectedImageIds,
     selectedProductIds,
+    selectionSummary,
     onDelete,
     onClearSelection,
     isLoading,
@@ -55,7 +57,7 @@ export const ProductBulkActions = ({
                 title="Create Album"
                 trigger={
                     <Button className="rounded-full" size="sm" variant="ghost" onClick={albumState.open}>
-                        <GalleryThumbnails className="h-4 w-4" />
+                        <Album className="h-4 w-4" />
                         <span className="hidden sm:inline text-xs">Create Album</span>
                     </Button>
                 }
@@ -66,7 +68,8 @@ export const ProductBulkActions = ({
 
             <Overlay
                 open={editState.isOpen}
-                title="Bulk Products Update"
+                title={`Edit ${selectedCount} ${selectedCount === 1 ? "product" : "products"}`}
+                sheetClassName="sm:max-w-3xl"
                 trigger={
                     <Button className="rounded-full" size="sm" variant="ghost" onClick={editState.open}>
                         <Edit3 className="h-4 w-4" />
@@ -75,7 +78,7 @@ export const ProductBulkActions = ({
                 }
                 onOpenChange={editState.setOpen}
             >
-                {editState.isOpen && <BulkImageSheetForm imageIds={selectedImageIds} onClose={editState.close} />}
+                {editState.isOpen && <BulkImageSheetForm imageIds={selectedImageIds} summary={selectionSummary} onClose={editState.close} />}
             </Overlay>
 
             <Overlay

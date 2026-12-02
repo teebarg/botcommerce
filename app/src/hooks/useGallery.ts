@@ -4,7 +4,7 @@ import { Message } from "@/schemas";
 import { api } from "@/utils/api";
 
 type ImageMetadataInput = { imageId: number; input: any };
-type BulkUpdateInput = { imageIds: number[]; input: any };
+type BulkUpdateInput = { imageIds: number[]; input: any; variantStructure?: { options: unknown[]; variants: unknown[] } };
 type BulkUploadInput = { urls: string[] };
 
 export const useCreateImageMetadata = () => {
@@ -42,8 +42,8 @@ export const useBulkDeleteGalleryImages = () => {
 
 export const useBulkProductUpdate = () => {
     return useMutation({
-        mutationFn: async ({ imageIds, input }: BulkUpdateInput) =>
-            await api.patch<Message>("/gallery/bulk-update", { image_ids: imageIds, data: input }),
+        mutationFn: async ({ imageIds, input, variantStructure }: BulkUpdateInput) =>
+            await api.patch<Message>("/gallery/bulk-update", { image_ids: imageIds, data: input, variant_structure: variantStructure }),
         onError: (error: any) => {
             toast.error(error.message || "Failed to start bulk metadata");
         },

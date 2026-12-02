@@ -1,62 +1,66 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Tag, Settings } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useCollections } from "@/hooks/useCollection";
 import { useCategories } from "@/hooks/useCategories";
 import MultiSelect, { type SelectOption } from "@/components/ui/multi-select";
 import { Button } from "@/components/ui/button";
 import { useBulkProductUpdate } from "@/hooks/useGallery";
 import { Checkbox } from "@/components/ui/checkbox";
-import { COLOR_OPTIONS, ColorOption, SIZE_OPTIONS } from "@/utils/constants";
 import { Separator } from "@/components/ui/separator";
-import { AgeRangeSelector } from "@/components/ui/age-selector";
+import { VariantStructureEditor, type VariantStructureInput } from "./variant-structure-editor";
 
 type FormProduct = {
     categories: { value: number; label: string }[];
     collections: { value: number; label: string }[];
     active: boolean;
     is_new: boolean;
-    size: string;
-    color: string;
-    age: string;
-    width: number;
-    length: number;
     inventory: number;
     price: number;
     old_price: number;
 };
 
-type FieldKey = keyof FormProduct;
+type FieldKey = keyof FormProduct | "variants";
+
+/** What the current selection contains, so the sheet can say what will happen. */
+export type SelectionSummary = {
+    newCount: number;
+    existingCount: number;
+    withVariantsCount: number;
+    multiVariantCount: number;
+};
 
 const FIELD_CONFIG = {
     active: { label: "Show in Store", type: "boolean" },
     is_new: { label: "Is New", type: "boolean" },
     categories: { label: "Categories", type: "multiselect" },
     collections: { label: "Collections", type: "multiselect" },
-    size: { label: "Size", type: "select" },
-    color: { label: "Color", type: "select" },
-    age: { label: "Age Range", type: "select" },
-    width: { label: "Waist", type: "number" },
-    length: { label: "Length", type: "number" },
     inventory: { label: "Inventory", type: "number" },
     price: { label: "Price(₦)", type: "number" },
     old_price: { label: "Old Price(₦)", type: "number" },
+    variants: { label: "Variants", type: "variants" },
 } as const;
+
+// Price and stock are either one value for the product, or set per combination when Variants is on.
+const PER_VARIANT_FIELDS: FieldKey[] = ["price", "old_price", "inventory"];
+const SIMPLE_FIELDS = (Object.keys(FIELD_CONFIG) as FieldKey[]).filter((field) => field !== "variants");
 
 interface BulkImageSheetFormProps {
     imageIds: number[];
+    summary: SelectionSummary;
     onClose: () => void;
 }
 
-export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProps) {
+export function BulkImageSheetForm({ onClose, imageIds, summary }: BulkImageSheetFormProps) {
     const { mutateAsync: bulkProductUpdate, isPending } = useBulkProductUpdate();
 
     const [errors, setErrors] = useState<Partial<FormProduct>>({});
     const [selectedFields, setSelectedFields] = useState<Set<FieldKey>>(new Set());
+    const [variantStructure, setVariantStructure] = useState<VariantStructureInput | null>(null);
+    const handleVariantStructure = useCallback((value: VariantStructureInput | null) => setVariantStructure(value), []);
     const { data: collections } = useCollections();
     const { data: categories } = useCategories();
     const [product, setProduct] = useState<FormProduct>({
@@ -64,11 +68,6 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
         collections: [],
         active: true,
         is_new: false,
-        size: "",
-        color: "",
-        length: 0,
-        width: 0,
-        age: "",
         price: 0,
         old_price: 0,
         inventory: 1,
@@ -92,6 +91,7 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
                 newSet.delete(field);
             } else {
                 newSet.add(field);
+                if (field === "variants") PER_VARIANT_FIELDS.forEach((item) => newSet.delete(item));
             }
 
             return newSet;
@@ -99,12 +99,15 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
     };
 
     const selectAllFields = () => {
-        setSelectedFields(new Set(Object.keys(FIELD_CONFIG) as FieldKey[]));
+        setSelectedFields(new Set(SIMPLE_FIELDS));
     };
 
     const deselectAllFields = () => {
         setSelectedFields(new Set());
     };
+
+    const variantsOn = selectedFields.has("variants");
+    const variantsIncomplete = variantsOn && !variantStructure;
 
     const handleSubmit = () => {
         const input: any = {};
@@ -121,21 +124,6 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
         if (selectedFields.has("is_new")) {
             input.is_new = product.is_new;
         }
-        if (selectedFields.has("size")) {
-            input.size = product.size;
-        }
-        if (selectedFields.has("color")) {
-            input.color = product.color;
-        }
-        if (selectedFields.has("age")) {
-            input.age = product.age;
-        }
-        if (selectedFields.has("length")) {
-            input.length = product.length;
-        }
-        if (selectedFields.has("width")) {
-            input.width = product.width;
-        }
         if (selectedFields.has("price")) {
             input.price = product.price;
         }
@@ -146,7 +134,9 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
             input.inventory = product.inventory;
         }
 
-        bulkProductUpdate({ imageIds, input }).then(() => onClose());
+        bulkProductUpdate({ imageIds, input, variantStructure: variantsOn ? (variantStructure ?? undefined) : undefined })
+            .then(() => onClose())
+            .catch(() => { });
     };
 
     return (
@@ -160,7 +150,7 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
                         </div>
                         <div className="flex gap-2">
                             <Button
-                                disabled={selectedFields.size === Object.keys(FIELD_CONFIG).length}
+                                disabled={SIMPLE_FIELDS.every((field) => selectedFields.has(field)) && !variantsOn}
                                 size="sm"
                                 variant="outline"
                                 onClick={selectAllFields}
@@ -175,22 +165,43 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         {Object.entries(FIELD_CONFIG).map(([field, config]) => {
                             const isActive = selectedFields.has(field as FieldKey);
+                            const isLocked = variantsOn && PER_VARIANT_FIELDS.includes(field as FieldKey);
                             return (
                                 <button
+                                    type="button"
                                     key={field}
+                                    disabled={isLocked}
                                     onClick={() => toggleFieldSelection(field as FieldKey)}
-                                    className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium cursor-pointer ${
-                                        isActive
-                                            ? "bg-primary/15 text-primary border border-primary/30 shadow-md"
-                                            : "bg-secondary text-secondary-foreground"
-                                    }`}
+                                    className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium ${isLocked ? "cursor-not-allowed opacity-50" : "cursor-pointer"} ${isActive
+                                        ? "bg-primary/15 text-primary border border-primary/30 shadow-md"
+                                        : "bg-secondary text-secondary-foreground"
+                                        }`}
                                 >
                                     {config.label}
                                 </button>
                             );
                         })}
                     </div>
+                    {variantsOn && <p className="mt-3 text-xs text-muted-foreground">Price, old price and stock are set for each combination below.</p>}
                 </Card>
+
+                <div className="space-y-1 px-1 text-xs text-muted-foreground">
+                    <p>
+                        {[
+                            summary.newCount > 0 && `${summary.newCount} new product${summary.newCount === 1 ? "" : "s"} will be created`,
+                            summary.existingCount > 0 && `${summary.existingCount} existing product${summary.existingCount === 1 ? "" : "s"} will be updated`,
+                        ].filter(Boolean).join(" · ")}
+                    </p>
+                    {variantsOn && summary.withVariantsCount > 0 && (
+                        <p>{summary.withVariantsCount} selected product{summary.withVariantsCount === 1 ? " already has" : "s already have"} variants. Matching combinations keep their price and stock; the rest are set to out of stock.</p>
+                    )}
+                    {!variantsOn && summary.multiVariantCount > 0 && (selectedFields.has("price") || selectedFields.has("old_price")) && (
+                        <p>Price applies to every variant of the {summary.multiVariantCount} selected product{summary.multiVariantCount === 1 ? "" : "s"} with several variants.</p>
+                    )}
+                    {!variantsOn && summary.multiVariantCount > 0 && selectedFields.has("inventory") && (
+                        <p>Stock is skipped for {summary.multiVariantCount} product{summary.multiVariantCount === 1 ? "" : "s"} with several variants. Set it per variant instead.</p>
+                    )}
+                </div>
 
                 <Separator />
 
@@ -256,139 +267,77 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
                     )}
                 </div>
 
-                {(selectedFields.has("size") ||
-                    selectedFields.has("color") ||
-                    selectedFields.has("age") ||
-                    selectedFields.has("length") ||
-                    selectedFields.has("width") ||
+                {(
                     selectedFields.has("price") ||
                     selectedFields.has("old_price") ||
                     selectedFields.has("inventory")) && (
-                    <Card className="p-4">
-                        <div className="grid grid-cols-2 gap-4">
-                            {selectedFields.has("size") && (
-                                <div className="space-y-2">
-                                    <Label className="text-sm">Size</Label>
-                                    <Select value={product.size.toString()} onValueChange={(value) => updateField("size", value)}>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select Size" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {SIZE_OPTIONS.map((size: string) => (
-                                                <SelectItem key={size} value={size}>
-                                                    {size}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            )}
+                        <Card className="p-4">
+                            <div className="grid grid-cols-2 gap-4">
+                                {selectedFields.has("price") && (
+                                    <div className="space-y-2">
+                                        <Label className="text-sm" htmlFor="price">
+                                            Price(₦)
+                                        </Label>
+                                        <Input
+                                            id="price"
+                                            placeholder="1200"
+                                            step="1"
+                                            type="number"
+                                            value={product.price || ""}
+                                            onChange={(e) => updateField("price", parseFloat(e.target.value) || 0)}
+                                        />
+                                    </div>
+                                )}
 
-                            {selectedFields.has("color") && (
-                                <div className="space-y-2">
-                                    <Label className="text-sm">Color</Label>
-                                    <Select value={product.color.toString()} onValueChange={(value) => updateField("color", value)}>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select Color" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {COLOR_OPTIONS.map((color: ColorOption) => (
-                                                <SelectItem key={color.value} value={color.value}>
-                                                    {color.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            )}
+                                {selectedFields.has("old_price") && (
+                                    <div className="space-y-2">
+                                        <Label className="text-sm" htmlFor="old_price">
+                                            Old Price(₦)
+                                        </Label>
+                                        <Input
+                                            id="old_price"
+                                            placeholder="0"
+                                            step="1"
+                                            type="number"
+                                            value={product.old_price || ""}
+                                            onChange={(e) => updateField("old_price", parseFloat(e.target.value) || 0)}
+                                        />
+                                    </div>
+                                )}
 
-                            {selectedFields.has("width") && (
-                                <div className="space-y-2">
-                                    <Label className="text-sm">Width</Label>
-                                    <Input
-                                        placeholder="41"
-                                        type="number"
-                                        value={product.width || ""}
-                                        onChange={(e) => updateField("width", parseFloat(e.target.value) || 0)}
-                                    />
-                                </div>
-                            )}
+                                {selectedFields.has("inventory") && (
+                                    <div className="space-y-2">
+                                        <Label className="text-sm" htmlFor="inventory">
+                                            Inventory
+                                        </Label>
+                                        <Input
+                                            id="inventory"
+                                            min="0"
+                                            placeholder="0"
+                                            type="number"
+                                            value={product.inventory}
+                                            onChange={(e) => updateField("inventory", parseInt(e.target.value) || 0)}
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        </Card>
+                    )}
 
-                            {selectedFields.has("length") && (
-                                <div className="space-y-2">
-                                    <Label className="text-sm">Length</Label>
-                                    <Input
-                                        placeholder="43"
-                                        type="number"
-                                        value={product.length || ""}
-                                        onChange={(e) => updateField("length", parseFloat(e.target.value) || 0)}
-                                    />
-                                </div>
-                            )}
-
-                            {selectedFields.has("age") && (
-                                <div className="col-span-2">
-                                    <AgeRangeSelector selectedRange={product.age} onChange={(range) => updateField("age", range)} />
-                                </div>
-                            )}
-
-                            {selectedFields.has("price") && (
-                                <div className="space-y-2">
-                                    <Label className="text-sm" htmlFor="price">
-                                        Price(₦)
-                                    </Label>
-                                    <Input
-                                        id="price"
-                                        placeholder="1200"
-                                        step="1"
-                                        type="number"
-                                        value={product.price || ""}
-                                        onChange={(e) => updateField("price", parseFloat(e.target.value) || 0)}
-                                    />
-                                </div>
-                            )}
-
-                            {selectedFields.has("old_price") && (
-                                <div className="space-y-2">
-                                    <Label className="text-sm" htmlFor="old_price">
-                                        Old Price(₦)
-                                    </Label>
-                                    <Input
-                                        id="old_price"
-                                        placeholder="0"
-                                        step="1"
-                                        type="number"
-                                        value={product.old_price || ""}
-                                        onChange={(e) => updateField("old_price", parseFloat(e.target.value) || 0)}
-                                    />
-                                </div>
-                            )}
-
-                            {selectedFields.has("inventory") && (
-                                <div className="space-y-2">
-                                    <Label className="text-sm" htmlFor="inventory">
-                                        Inventory
-                                    </Label>
-                                    <Input
-                                        id="inventory"
-                                        min="0"
-                                        placeholder="0"
-                                        type="number"
-                                        value={product.inventory}
-                                        onChange={(e) => updateField("inventory", parseInt(e.target.value) || 0)}
-                                    />
-                                </div>
-                            )}
-                        </div>
-                    </Card>
-                )}
+                <div className={variantsOn ? "" : "hidden"}>
+                    <VariantStructureEditor productCount={summary.newCount + summary.existingCount} onChange={handleVariantStructure} />
+                </div>
             </div>
             <div className="sheet-footer">
                 <Button variant="destructive" onClick={onClose}>
                     Close
                 </Button>
-                <Button disabled={isPending || selectedFields.size === 0} isLoading={isPending} onClick={handleSubmit}>
-                    {selectedFields.size === 0 ? "Select Fields First" : `Update ${selectedFields.size} Field${selectedFields.size !== 1 ? "s" : ""}`}
+                <Button disabled={isPending || selectedFields.size === 0 || variantsIncomplete} isLoading={isPending} onClick={handleSubmit}>
+                    {selectedFields.size === 0
+                        ? "Select Fields First"
+                        : variantsIncomplete
+                            ? "Finish Variants First"
+                            : `Update ${selectedFields.size} Field${selectedFields.size !== 1 ? "s" : ""}`}
                 </Button>
             </div>
         </div>
