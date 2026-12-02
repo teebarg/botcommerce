@@ -54,6 +54,27 @@ function RouteComponent() {
         return Array.from(ids);
     }, [selectedImages, items]);
 
+    const selectionSummary = useMemo(() => {
+        const seen = new Set<number>();
+        const summary = { newCount: 0, existingCount: 0, withVariantsCount: 0, multiVariantCount: 0 };
+
+        for (const img of items) {
+            if (!selectedImages.has(img?.id)) continue;
+            if (!img.product_id) {
+                summary.newCount += 1;
+                continue;
+            }
+            if (seen.has(img.product_id)) continue;
+            seen.add(img.product_id);
+            summary.existingCount += 1;
+            const variantCount = img.product?.variants?.length ?? 0;
+            if (variantCount > 0) summary.withVariantsCount += 1;
+            if (variantCount > 1) summary.multiVariantCount += 1;
+        }
+
+        return summary;
+    }, [selectedImages, items]);
+
     useWebSocketMessage((msg) => {
         if (msg.type === "image_upload") {
             if (msg.status === "completed") {
@@ -71,7 +92,12 @@ function RouteComponent() {
 
             if (msg.status === "completed" || msg.status === "partial") {
                 if (msg.status === "completed") {
-                    toast.success("Bulk update completed", { id: BULK_ACTION_TOAST_ID, description: "Selected products were updated." });
+                    toast.success("Bulk update completed", {
+                        id: BULK_ACTION_TOAST_ID,
+                        description: msg.skipped_stock_count
+                            ? `Selected products were updated. Stock was skipped for ${msg.skipped_stock_count} products with several variants.`
+                            : "Selected products were updated.",
+                    });
                 } else {
                     toast.error("Bulk update partially completed", {
                         id: BULK_ACTION_TOAST_ID,
@@ -186,6 +212,7 @@ function RouteComponent() {
                     selectedCount={selectedImages.size}
                     selectedImageIds={Array.from(selectedImages)}
                     selectedProductIds={selectedProductIds}
+                    selectionSummary={selectionSummary}
                     onClearSelection={() => setSelectedImages(new Set())}
                     onDelete={handleBulkDelete}
                 />

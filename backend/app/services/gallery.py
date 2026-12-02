@@ -12,9 +12,9 @@ from app.models.gallery import PaginatedGalleryImages
 from app.models.generic import ImageBulkDelete
 from app.models.product import (
     ImagesBulkUpdate,
-    BulkAddProductVariants,
     ProductImageBulkUrls,
     ProductImageMetadata,
+    VariantStructure,
 )
 from app.prisma_client import Prisma
 from app.services.cache import CacheService
@@ -468,69 +468,22 @@ class GalleryService:
             logger.error(f"Error updating image metadata {image_id}: {e}")
             raise HTTPException(status_code=500, detail=str(e))
 
-    async def _process_single_image(self, image, payload: ImagesBulkUpdate, product_ids: list) -> None:
-        if image.product_id is None:
-            name: str = f"{random.choice(['Classic', 'Premium', 'Superior', 'Deluxe', 'Luxury'])} {random.randint(10000, 99999)}"
-            slug: str = slugify(name)
-            existing = await self.db.product.find_first(where={"slug": slug})
-            if existing:
-                slug = f"{slug}-{generate_sku().lower()}"
-
-            product_data = {
-                "name": name, "slug": slug, "sku": generate_sku(),
-                "active": payload.data.active if payload.data.active is not None else True,
-                "is_new": payload.data.is_new or False,
-                **self._build_relation_data(payload.data.category_ids, payload.data.collection_ids),
-            }
-            variant_data = {
-                "sku": generate_sku(), "price": payload.data.price or 1, "inventory": payload.data.inventory or 0,
-                **self._build_variant_data(payload.data),
-            }
-
-            async with self.db.tx(timeout=15000) as tx:
-                product = await tx.product.create(data=product_data)
-                await tx.productimage.update(where={"id": image.id}, data={"product": {"connect": {"id": product.id}}})
-                await tx.productvariant.create(data={**variant_data, "product_id": product.id})
-            product_ids.append(product.id)
-        else:
-            product_ids.append(image.product_id)
-            relation_updates = {}
-            if payload.data.category_ids:
-                relation_updates["categories"] = {"set": [{"id": cid} for cid in payload.data.category_ids]}
-            if payload.data.collection_ids:
-                relation_updates["collections"] = {"set": [{"id": cid} for cid in payload.data.collection_ids]}
-            if payload.data.is_new is not None:
-                relation_updates["is_new"] = payload.data.is_new
-            if payload.data.active is not None:
-                relation_updates["active"] = payload.data.active
-
-            v_data = self._build_variant_data(payload.data)
-            first_variant_id = image.product.variants[0].id if v_data and image.product and image.product.variants else None
-
-            if relation_updates or (v_data and first_variant_id):
-                async with self.db.tx(timeout=15000) as tx:
-                    if relation_updates:
-                        await tx.product.update(where={"id": image.product_id}, data=relation_updates)
-                    if v_data and first_variant_id:
-                        await tx.productvariant.update(where={"id": first_variant_id}, data=v_data)
-
-        await self.cache_srv.invalidate(tags=["stats-trends"])
-
-    async def bulk_add_product_variants(self, payload: BulkAddProductVariants) -> dict[str, Any]:
-        """Apply a shared variant structure while preserving matching variants per product."""
-        names = [option.name.strip() for option in payload.options]
+    @staticmethod
+    def _validate_variant_structure(structure: VariantStructure) -> dict[tuple[tuple[str, str], ...], Any]:
+        """Check a shared variant structure and return its combinations keyed by attributes."""
+        names = [option.name.strip() for option in structure.options]
         if any(not name for name in names) or len({name.casefold() for name in names}) != len(names):
             raise HTTPException(status_code=400, detail="Attribute names must be non-empty and unique")
 
         option_values: dict[str, set[str]] = {}
-        for option, name in zip(payload.options, names):
+        for option, name in zip(structure.options, names):
             values = [value.strip() for value in option.values]
             if not values or any(not value for value in values) or len(values) != len(set(values)):
                 raise HTTPException(status_code=400, detail=f"Values for {name} must be non-empty and unique")
             option_values[name] = set(values)
 
         submitted: dict[tuple[tuple[str, str], ...], Any] = {}
-        for variant in payload.variants:
+        for variant in structure.variants:
             attrs = variant.attributes
             if set(attrs) != set(names) or any(value not in option_values[name] for name, value in attrs.items()):
                 raise HTTPException(status_code=400, detail="Variant combinations do not match the configured attributes")
@@ -546,82 +499,162 @@ class GalleryService:
                 raise HTTPException(status_code=400, detail="A maximum of 500 variant combinations is allowed")
         if len(submitted) != expected_count:
             raise HTTPException(status_code=400, detail="Generate every combination for the configured attributes")
+        return submitted
 
-        product_ids = list(dict.fromkeys(payload.product_ids))
-        products = await self.db.product.find_many(
-            where={"id": {"in": product_ids}}, include={"variants": True}
+    def validate_bulk_update(self, payload: ImagesBulkUpdate) -> None:
+        """Run the checks that must fail the request before the background job starts."""
+        if payload.variant_structure:
+            self._validate_variant_structure(payload.variant_structure)
+
+    @staticmethod
+    async def _apply_variant_structure(tx, product_id: int, existing_variants, structure: VariantStructure, submitted) -> None:
+        """Set the product's options, keep matching variants as they are, add missing ones, retire the rest."""
+        existing_by_key = {}
+        for existing in existing_variants or []:
+            attrs = existing.attributes or {}
+            if attrs:
+                existing_by_key[tuple(sorted(attrs.items()))] = existing
+
+        await tx.product.update(
+            where={"id": product_id},
+            data={"options": Json([option.model_dump() for option in structure.options])},
         )
-        products_by_id = {product.id: product for product in products}
-        missing = [product_id for product_id in product_ids if product_id not in products_by_id]
-        if missing:
-            raise HTTPException(status_code=404, detail=f"Products not found: {missing}")
+        for key, value in submitted.items():
+            existing = existing_by_key.get(key)
+            if existing:
+                # Keep the product's own price, stock and variant ID for existing combinations.
+                await tx.productvariant.update(
+                    where={"id": existing.id},
+                    data={"attributes": Json(value.attributes)},
+                )
+            else:
+                await tx.productvariant.create(data={
+                    "product_id": product_id,
+                    "sku": generate_sku(),
+                    "price": value.price,
+                    "old_price": value.old_price or 0,
+                    "inventory": value.inventory,
+                    "status": "IN_STOCK" if value.inventory > 0 else "OUT_OF_STOCK",
+                    "attributes": Json(value.attributes),
+                })
 
-        try:
-            async with self.db.tx(timeout=60000) as tx:
-                for product_id in product_ids:
-                    product = products_by_id[product_id]
-                    existing_by_key = {}
-                    for existing in product.variants or []:
-                        attrs = existing.attributes or {}
-                        if attrs:
-                            existing_by_key[tuple(sorted(attrs.items()))] = existing
+        # Retire unmatched dynamic and legacy variants without breaking historical references.
+        matched_ids = {variant.id for key, variant in existing_by_key.items() if key in submitted}
+        for existing in existing_variants or []:
+            if existing.id not in matched_ids:
+                await tx.productvariant.update(
+                    where={"id": existing.id},
+                    data={"inventory": 0, "status": "OUT_OF_STOCK"},
+                )
 
-                    await tx.product.update(
-                        where={"id": product_id},
-                        data={"options": Json([option.model_dump() for option in payload.options])},
-                    )
-                    for key, value in submitted.items():
-                        existing = existing_by_key.get(key)
-                        if existing:
-                            # Keep the product's own price, stock and variant ID for existing combinations.
-                            await tx.productvariant.update(
-                                where={"id": existing.id},
-                                data={"attributes": Json(value.attributes)},
+    async def _process_single_image(
+        self,
+        image,
+        payload: ImagesBulkUpdate,
+        product_ids: list,
+        skipped_stock_ids: list,
+    ) -> None:
+        structure = payload.variant_structure
+        submitted = self._validate_variant_structure(structure) if structure else None
+
+        # Several selected images can belong to one product. Its existing variants were read once at the
+        # start, so applying a structure twice would create duplicates. Process each product once.
+        if image.product_id is not None and image.product_id in product_ids:
+            return
+
+        if image.product_id is None:
+            name: str = f"{random.choice(['Classic', 'Premium', 'Superior', 'Deluxe', 'Luxury'])} {random.randint(10000, 99999)}"
+            slug: str = slugify(name)
+            existing = await self.db.product.find_first(where={"slug": slug})
+            if existing:
+                slug = f"{slug}-{generate_sku().lower()}"
+
+            product_data = {
+                "name": name, "slug": slug, "sku": generate_sku(),
+                "active": payload.data.active if payload.data.active is not None else True,
+                "is_new": payload.data.is_new or False,
+                **self._build_relation_data(payload.data.category_ids, payload.data.collection_ids),
+            }
+
+            async with self.db.tx(timeout=15000) as tx:
+                product = await tx.product.create(data=product_data)
+                await tx.productimage.update(where={"id": image.id}, data={"product": {"connect": {"id": product.id}}})
+                if structure:
+                    # The variants below replace the single default variant.
+                    await self._apply_variant_structure(tx, product.id, [], structure, submitted)
+                else:
+                    variant_data = {
+                        "sku": generate_sku(), "price": payload.data.price or 1, "inventory": payload.data.inventory or 0,
+                        **self._build_variant_data(payload.data),
+                    }
+                    await tx.productvariant.create(data={**variant_data, "product_id": product.id})
+            product_ids.append(product.id)
+        else:
+            product_ids.append(image.product_id)
+            relation_updates = {}
+            if payload.data.category_ids:
+                relation_updates["categories"] = {"set": [{"id": cid} for cid in payload.data.category_ids]}
+            if payload.data.collection_ids:
+                relation_updates["collections"] = {"set": [{"id": cid} for cid in payload.data.collection_ids]}
+            if payload.data.is_new is not None:
+                relation_updates["is_new"] = payload.data.is_new
+            if payload.data.active is not None:
+                relation_updates["active"] = payload.data.active
+
+            all_variants = (image.product.variants if image.product else None) or []
+            # Only the variants shoppers can see are edited; retired ones keep their old values.
+            targets = live_variants(image.product) if image.product else []
+            targets = targets or all_variants[:1]
+
+            v_data = self._build_variant_data(payload.data)
+            price_data = {k: v_data.pop(k) for k in ("price", "old_price") if k in v_data}
+            stock_data = {k: v_data.pop(k) for k in ("inventory", "status") if k in v_data}
+            # What is left are the old single-value attribute fields (size, color, ...): first variant only.
+
+            if stock_data and len(targets) > 1:
+                # One stock number for every size or colour is almost never right.
+                skipped_stock_ids.append(image.product_id)
+                stock_data = {}
+
+            if relation_updates or structure or ((price_data or stock_data or v_data) and targets):
+                async with self.db.tx(timeout=15000) as tx:
+                    if relation_updates:
+                        await tx.product.update(where={"id": image.product_id}, data=relation_updates)
+                    if structure:
+                        await self._apply_variant_structure(tx, image.product_id, all_variants, structure, submitted)
+                    elif targets:
+                        if price_data:
+                            await tx.productvariant.update_many(
+                                where={"id": {"in": [variant.id for variant in targets]}}, data=price_data
                             )
-                        else:
-                            await tx.productvariant.create(data={
-                                "product_id": product_id,
-                                "sku": generate_sku(),
-                                "price": value.price,
-                                "old_price": value.old_price or 0,
-                                "inventory": value.inventory,
-                                "status": "IN_STOCK" if value.inventory > 0 else "OUT_OF_STOCK",
-                                "attributes": Json(value.attributes),
-                            })
+                        single_data = {**stock_data, **v_data}
+                        if single_data:
+                            await tx.productvariant.update(where={"id": targets[0].id}, data=single_data)
 
-                    # Retire unmatched dynamic and legacy variants without breaking historical references.
-                    matched_ids = {variant.id for key, variant in existing_by_key.items() if key in submitted}
-                    for existing in product.variants or []:
-                        if existing.id not in matched_ids:
-                            await tx.productvariant.update(
-                                where={"id": existing.id},
-                                data={"inventory": 0, "status": "OUT_OF_STOCK"},
-                            )
-        except HTTPException:
-            raise
-        except Exception as exc:
-            logger.exception("Bulk variant configuration failed")
-            raise HTTPException(status_code=500, detail="Unable to apply variants to selected products") from exc
-
-        await self.cache_srv.invalidate(tags=["products", "stats-trends", *[f"product:{pid}" for pid in product_ids]])
-        await self.invalidate()
-        return {"success": True, "updated_count": len(product_ids), "product_ids": product_ids}
+        await self.cache_srv.invalidate(tags=["stats-trends"])
 
     async def handle_bulk_update_images(self, payload: ImagesBulkUpdate, images, index_products_fn) -> None:
         failed_ids = []
         product_ids = []
+        skipped_stock_ids = []
 
         for image in images:
             try:
-                await self._process_single_image(image, payload, product_ids)
+                await self._process_single_image(image, payload, product_ids, skipped_stock_ids)
             except Exception as e:
                 logger.error(f"Error processing image {image.id}: {e}")
                 failed_ids.append(image.id)
 
+        if product_ids:
+            await self.cache_srv.invalidate(tags=["products", *[f"product:{pid}" for pid in product_ids]])
+            await self.invalidate()
         await index_products_fn(product_ids=product_ids)
         status = "completed" if not failed_ids else "partial"
         await self.ws_manager.broadcast_to_all({
-            "status": status, "failed_ids": failed_ids, "success_count": len(images) - len(failed_ids)
+            "status": status,
+            "failed_ids": failed_ids,
+            "success_count": len(images) - len(failed_ids),
+            "skipped_stock_count": len(set(skipped_stock_ids)),
         }, "bulk_action")
 
     async def invalidate(self, tags: list[str] | None = None) -> None:

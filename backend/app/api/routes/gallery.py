@@ -23,7 +23,6 @@ from app.models.gallery import PaginatedGalleryImages
 from app.models.generic import ImageBulkDelete, Message
 from app.models.product import (
     ImagesBulkUpdate,
-    BulkAddProductVariants,
     ProductImageBulkUrls,
     ProductImageMetadata,
 )
@@ -202,18 +201,6 @@ async def update_image_metadata(
     return {"success": True}
 
 
-@router.post("/bulk-add-variants", dependencies=[Depends(require_admin)])
-async def bulk_add_product_variants(
-    srv: GalleryDep,
-    product_srv: ProductDep,
-    background_tasks: BackgroundTasks,
-    payload: BulkAddProductVariants,
-) -> Message:
-    result = await srv.bulk_add_product_variants(payload)
-    background_tasks.add_task(product_srv.index_products, product_ids=result["product_ids"])
-    return {"message": f"Variants applied to {result['updated_count']} products"}
-
-
 @router.patch("/bulk-update", dependencies=[Depends(require_admin)])
 async def bulk_update_products(
     db: DbDep,
@@ -224,6 +211,9 @@ async def bulk_update_products(
 ) -> Message:
     if not payload.image_ids:
         raise HTTPException(status_code=400, detail="No image IDs provided")
+
+    # Reject a bad variant structure now, so the admin sees the error instead of a failed background job.
+    srv.validate_bulk_update(payload)
 
     images = await db.productimage.find_many(
         where={"id": {"in": payload.image_ids}},

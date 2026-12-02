@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { Tag, Settings } from "lucide-react";
 
 import { Card } from "@/components/ui/card";
@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { useBulkProductUpdate } from "@/hooks/useGallery";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
+import { VariantStructureEditor, type VariantStructureInput } from "./variant-structure-editor";
 
 type FormProduct = {
     categories: { value: number; label: string }[];
@@ -22,7 +23,15 @@ type FormProduct = {
     old_price: number;
 };
 
-type FieldKey = keyof FormProduct;
+type FieldKey = keyof FormProduct | "variants";
+
+/** What the current selection contains, so the sheet can say what will happen. */
+export type SelectionSummary = {
+    newCount: number;
+    existingCount: number;
+    withVariantsCount: number;
+    multiVariantCount: number;
+};
 
 const FIELD_CONFIG = {
     active: { label: "Show in Store", type: "boolean" },
@@ -32,18 +41,26 @@ const FIELD_CONFIG = {
     inventory: { label: "Inventory", type: "number" },
     price: { label: "Price(₦)", type: "number" },
     old_price: { label: "Old Price(₦)", type: "number" },
+    variants: { label: "Variants", type: "variants" },
 } as const;
+
+// Price and stock are either one value for the product, or set per combination when Variants is on.
+const PER_VARIANT_FIELDS: FieldKey[] = ["price", "old_price", "inventory"];
+const SIMPLE_FIELDS = (Object.keys(FIELD_CONFIG) as FieldKey[]).filter((field) => field !== "variants");
 
 interface BulkImageSheetFormProps {
     imageIds: number[];
+    summary: SelectionSummary;
     onClose: () => void;
 }
 
-export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProps) {
+export function BulkImageSheetForm({ onClose, imageIds, summary }: BulkImageSheetFormProps) {
     const { mutateAsync: bulkProductUpdate, isPending } = useBulkProductUpdate();
 
     const [errors, setErrors] = useState<Partial<FormProduct>>({});
     const [selectedFields, setSelectedFields] = useState<Set<FieldKey>>(new Set());
+    const [variantStructure, setVariantStructure] = useState<VariantStructureInput | null>(null);
+    const handleVariantStructure = useCallback((value: VariantStructureInput | null) => setVariantStructure(value), []);
     const { data: collections } = useCollections();
     const { data: categories } = useCategories();
     const [product, setProduct] = useState<FormProduct>({
@@ -74,6 +91,7 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
                 newSet.delete(field);
             } else {
                 newSet.add(field);
+                if (field === "variants") PER_VARIANT_FIELDS.forEach((item) => newSet.delete(item));
             }
 
             return newSet;
@@ -81,12 +99,15 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
     };
 
     const selectAllFields = () => {
-        setSelectedFields(new Set(Object.keys(FIELD_CONFIG) as FieldKey[]));
+        setSelectedFields(new Set(SIMPLE_FIELDS));
     };
 
     const deselectAllFields = () => {
         setSelectedFields(new Set());
     };
+
+    const variantsOn = selectedFields.has("variants");
+    const variantsIncomplete = variantsOn && !variantStructure;
 
     const handleSubmit = () => {
         const input: any = {};
@@ -113,7 +134,9 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
             input.inventory = product.inventory;
         }
 
-        bulkProductUpdate({ imageIds, input }).then(() => onClose());
+        bulkProductUpdate({ imageIds, input, variantStructure: variantsOn ? (variantStructure ?? undefined) : undefined })
+            .then(() => onClose())
+            .catch(() => { });
     };
 
     return (
@@ -127,7 +150,7 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
                         </div>
                         <div className="flex gap-2">
                             <Button
-                                disabled={selectedFields.size === Object.keys(FIELD_CONFIG).length}
+                                disabled={SIMPLE_FIELDS.every((field) => selectedFields.has(field)) && !variantsOn}
                                 size="sm"
                                 variant="outline"
                                 onClick={selectAllFields}
@@ -142,11 +165,14 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                         {Object.entries(FIELD_CONFIG).map(([field, config]) => {
                             const isActive = selectedFields.has(field as FieldKey);
+                            const isLocked = variantsOn && PER_VARIANT_FIELDS.includes(field as FieldKey);
                             return (
                                 <button
+                                    type="button"
                                     key={field}
+                                    disabled={isLocked}
                                     onClick={() => toggleFieldSelection(field as FieldKey)}
-                                    className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium cursor-pointer ${isActive
+                                    className={`flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-medium ${isLocked ? "cursor-not-allowed opacity-50" : "cursor-pointer"} ${isActive
                                         ? "bg-primary/15 text-primary border border-primary/30 shadow-md"
                                         : "bg-secondary text-secondary-foreground"
                                         }`}
@@ -156,7 +182,26 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
                             );
                         })}
                     </div>
+                    {variantsOn && <p className="mt-3 text-xs text-muted-foreground">Price, old price and stock are set for each combination below.</p>}
                 </Card>
+
+                <div className="space-y-1 px-1 text-xs text-muted-foreground">
+                    <p>
+                        {[
+                            summary.newCount > 0 && `${summary.newCount} new product${summary.newCount === 1 ? "" : "s"} will be created`,
+                            summary.existingCount > 0 && `${summary.existingCount} existing product${summary.existingCount === 1 ? "" : "s"} will be updated`,
+                        ].filter(Boolean).join(" · ")}
+                    </p>
+                    {variantsOn && summary.withVariantsCount > 0 && (
+                        <p>{summary.withVariantsCount} selected product{summary.withVariantsCount === 1 ? " already has" : "s already have"} variants. Matching combinations keep their price and stock; the rest are set to out of stock.</p>
+                    )}
+                    {!variantsOn && summary.multiVariantCount > 0 && (selectedFields.has("price") || selectedFields.has("old_price")) && (
+                        <p>Price applies to every variant of the {summary.multiVariantCount} selected product{summary.multiVariantCount === 1 ? "" : "s"} with several variants.</p>
+                    )}
+                    {!variantsOn && summary.multiVariantCount > 0 && selectedFields.has("inventory") && (
+                        <p>Stock is skipped for {summary.multiVariantCount} product{summary.multiVariantCount === 1 ? "" : "s"} with several variants. Set it per variant instead.</p>
+                    )}
+                </div>
 
                 <Separator />
 
@@ -278,13 +323,21 @@ export function BulkImageSheetForm({ onClose, imageIds }: BulkImageSheetFormProp
                             </div>
                         </Card>
                     )}
+
+                <div className={variantsOn ? "" : "hidden"}>
+                    <VariantStructureEditor productCount={summary.newCount + summary.existingCount} onChange={handleVariantStructure} />
+                </div>
             </div>
             <div className="sheet-footer">
                 <Button variant="destructive" onClick={onClose}>
                     Close
                 </Button>
-                <Button disabled={isPending || selectedFields.size === 0} isLoading={isPending} onClick={handleSubmit}>
-                    {selectedFields.size === 0 ? "Select Fields First" : `Update ${selectedFields.size} Field${selectedFields.size !== 1 ? "s" : ""}`}
+                <Button disabled={isPending || selectedFields.size === 0 || variantsIncomplete} isLoading={isPending} onClick={handleSubmit}>
+                    {selectedFields.size === 0
+                        ? "Select Fields First"
+                        : variantsIncomplete
+                            ? "Finish Variants First"
+                            : `Update ${selectedFields.size} Field${selectedFields.size !== 1 ? "s" : ""}`}
                 </Button>
             </div>
         </div>

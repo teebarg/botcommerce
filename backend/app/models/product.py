@@ -1,6 +1,6 @@
 from typing import List, Optional
 
-from pydantic import BaseModel, Field, computed_field
+from pydantic import BaseModel, Field, computed_field, model_validator
 
 from app.models.category import Category
 from app.models.collection import Collection
@@ -140,11 +140,6 @@ class ImageMetadata(BaseModel):
     price: Optional[float] = None
     old_price: Optional[float] = None
 
-class ImagesBulkUpdate(BaseModel):
-    image_ids: List[int]
-    data: ImageMetadata
-
-
 class BulkVariantValue(BaseModel):
     attributes: dict[str, str]
     price: float = Field(..., gt=0)
@@ -152,10 +147,25 @@ class BulkVariantValue(BaseModel):
     inventory: int = Field(..., ge=0)
 
 
-class BulkAddProductVariants(BaseModel):
-    product_ids: List[int] = Field(..., min_length=1)
+class VariantStructure(BaseModel):
+    """One shared set of options and combinations, applied to every selected product."""
     options: List[ProductOption] = Field(..., min_length=1)
     variants: List[BulkVariantValue] = Field(..., min_length=1)
+
+
+class ImagesBulkUpdate(BaseModel):
+    image_ids: List[int]
+    data: ImageMetadata
+    variant_structure: Optional[VariantStructure] = None
+
+    @model_validator(mode="after")
+    def _pricing_is_either_simple_or_per_variant(self):
+        # Price and stock are set per combination when a variant structure is sent.
+        if self.variant_structure and any(
+            getattr(self.data, field) is not None for field in ("price", "old_price", "inventory")
+        ):
+            raise ValueError("Price, old price and inventory are set per variant when variants are supplied")
+        return self
 
 class ProductImageBulkUrls(BaseModel):
     urls: list[str]

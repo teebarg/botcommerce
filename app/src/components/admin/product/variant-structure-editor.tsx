@@ -1,16 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
-import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { useBulkAddProductVariants } from "@/hooks/useGallery";
 import type { ProductOption } from "@/schemas";
 
-type EditableVariant = { attributes: Record<string, string>; price: number; old_price: number; inventory: number };
+export type EditableVariant = { attributes: Record<string, string>; price: number; old_price: number; inventory: number };
 const MAX_VARIANTS = 500;
 const COMMON_ATTRIBUTES = [
     "Size",
@@ -27,10 +25,15 @@ function buildCombinations(options: ProductOption[]) {
     return options.reduce<Record<string, string>[]>((rows, option) => rows.flatMap((row) => option.values.map((value) => ({ ...row, [option.name]: value }))), [{}]);
 }
 
-interface Props { productIds: number[]; onClose: () => void }
+export type VariantStructureInput = { options: ProductOption[]; variants: EditableVariant[] };
 
-export function BulkAddVariantsSheet({ productIds, onClose }: Props) {
-    const { mutateAsync, isPending } = useBulkAddProductVariants();
+interface Props {
+    productCount: number;
+    /** Called with a ready-to-send structure, or null while it is incomplete or not yet confirmed. */
+    onChange: (value: VariantStructureInput | null) => void;
+}
+
+export function VariantStructureEditor({ productCount, onChange }: Props) {
     const [options, setOptions] = useState<ProductOption[]>([]);
     const [attributeName, setAttributeName] = useState("");
     const [valueDraft, setValueDraft] = useState("");
@@ -80,19 +83,17 @@ export function BulkAddVariantsSheet({ productIds, onClose }: Props) {
     const fallbackPrice = variants.find((variant) => variant.price > 0)?.price;
     const canSubmit = inSync && confirmSharedStructure && fallbackPrice !== undefined && variants.every((variant) => variant.inventory >= 0 && (variant.inventory === 0 || variant.price > 0));
 
-    const submit = async () => {
-        try {
-            await mutateAsync({ productIds, input: { options, variants: variants.map((variant) => ({ ...variant, price: variant.price > 0 ? variant.price : (fallbackPrice as number) })) } });
-            toast.success(`Variant structure applied to ${productIds.length} products`);
-            onClose();
-        } catch { }
-    };
+    const payload = useMemo<VariantStructureInput | null>(
+        () => canSubmit ? { options, variants: variants.map((variant) => ({ ...variant, price: variant.price > 0 ? variant.price : (fallbackPrice as number) })) } : null,
+        [canSubmit, options, variants, fallbackPrice],
+    );
+    useEffect(() => { onChange(payload); }, [payload, onChange]);
 
     return (
-        <div className="flex h-full min-h-0 flex-col">
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-3">
+        <div className="space-y-4">
+            <div className="space-y-4">
                 <div>
-                    <p className="text-sm text-muted-foreground">Apply one shared variant structure to {productIds.length} selected products. Existing matching variants keep their IDs, prices and stock.</p>
+                    <p className="text-sm text-muted-foreground">One shared set of options is applied to all {productCount} selected product{productCount === 1 ? "" : "s"}.</p>
                 </div>
                 <Card className="space-y-4 p-3 sm:p-4">
                     <div><h3 className="font-semibold">1. Configure attributes</h3><p className="text-xs text-muted-foreground">Choose an attribute and add its values as chips.</p></div>
@@ -138,7 +139,6 @@ export function BulkAddVariantsSheet({ productIds, onClose }: Props) {
                 </div>
                 <p className="text-xs text-muted-foreground">Products with different variant structures should be configured individually.</p>
             </div>
-            <div className="flex shrink-0 justify-end gap-2 border-t bg-background py-3"><Button variant="outline" onClick={onClose}>Cancel</Button><Button onClick={submit} disabled={!canSubmit || isPending} isLoading={isPending}>Apply to {productIds.length} products</Button></div>
         </div>
     );
 }

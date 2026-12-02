@@ -5,7 +5,6 @@ import {
     Plus,
     Tag,
     Trash2,
-    Info,
     X,
 } from "lucide-react";
 
@@ -428,7 +427,7 @@ function reconcileVariants(
 const describeVariant = (attributes: Record<string, string>, separator: string) =>
     Object.entries(attributes)
         .map(([name, value]) => `${name}: ${value}`)
-        .join(separator) || "Default product";
+        .join(separator) || "Price and stock";
 
 export function ImageSheetForm({
     onClose,
@@ -484,6 +483,9 @@ export function ImageSheetForm({
     const [changeMessage, setChangeMessage] = useState("");
     // Shown in step 1 next to the option builder, where the admin is working.
     const [optionMessage, setOptionMessage] = useState("");
+
+    const [optionsEnabled, setOptionsEnabled] = useState(false);
+    const showOptions = options.length > 0 || optionsEnabled;
 
     const isCustomAttribute = selectedAttribute === "custom";
 
@@ -544,7 +546,11 @@ export function ImageSheetForm({
             `${invalidVariantCount} item(s) with stock need a price of ₦2 or more.`,
         );
     if (invalidVariantCount === 0 && fallbackPrice === undefined)
-        saveBlockers.push("Enter a price for at least one combination.");
+        saveBlockers.push(
+            options.length > 0
+                ? "Enter a price for at least one combination."
+                : "Enter a price.",
+        );
 
     const updateProductField = (
         field: keyof FormProduct,
@@ -624,6 +630,14 @@ export function ImageSheetForm({
         setCustomAttributeName("");
         setDraftValues([]);
         setValueInput("");
+    };
+
+    // Collapses the option builder again. Only reachable while there are no
+    // options, so nothing is lost.
+    const disableOptions = () => {
+        resetAttributeBuilder();
+        setOptionMessage("");
+        setOptionsEnabled(false);
     };
 
     const addOption = () => {
@@ -905,277 +919,295 @@ export function ImageSheetForm({
                     </Card>
                 </section>
 
-                {/* STEP 1: OPTIONS */}
-                <section className="space-y-3">
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-                                1
-                            </span>
-                            <h3 className="text-base font-semibold">
-                                What can customers choose?
-                            </h3>
-                        </div>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                            Add sizes, colors, volumes or any other choices.
-                        </p>
-                    </div>
+                {!showOptions ? (
+                    <Card className="p-3 sm:p-4">
+                        <label className="flex items-center gap-2 text-sm">
+                            <Checkbox
+                                className="mt-0.5"
+                                checked={false}
+                                onCheckedChange={(checked) =>
+                                    setOptionsEnabled(checked === true)
+                                }
+                            />
+                            This product comes in different sizes, colours or
+                            other choices
+                        </label>
+                    </Card>
+                ) : (
+                    <section className="space-y-3">
+                        <div>
+                            <div className="flex items-center justify-between gap-2">
+                                <div className="flex items-center gap-2">
+                                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                                        1
+                                    </span>
+                                    <h3 className="text-base font-semibold">
+                                        What can customers choose?
+                                    </h3>
+                                </div>
 
-                    <Card className="space-y-4 p-3 sm:p-4">
-                        {options.map((option, index) => (
-                            <div
-                                key={`${option.name}-${index}`}
-                                className="space-y-3 rounded-xl border bg-muted/20 p-3"
-                            >
-                                <div className="flex items-center justify-between gap-2">
-                                    <div>
-                                        <p className="font-semibold">
-                                            {option.name}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {option.values.length} available
-                                            choices
-                                        </p>
+                                {options.length === 0 && (
+                                    <button
+                                        type="button"
+                                        className="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground"
+                                        onClick={disableOptions}
+                                    >
+                                        Not needed
+                                    </button>
+                                )}
+                            </div>
+                            <p className="mt-1 text-sm text-muted-foreground">
+                                Add sizes, colors, volumes or any other choices.
+                            </p>
+                        </div>
+
+                        <Card className="space-y-4 p-3 sm:p-4">
+                            {options.map((option, index) => (
+                                <div
+                                    key={`${option.name}-${index}`}
+                                    className="space-y-3 rounded-xl border bg-muted/20 p-3"
+                                >
+                                    <div className="flex items-center justify-between gap-2">
+                                        <div>
+                                            <p className="font-semibold">
+                                                {option.name}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {option.values.length} available
+                                                choices
+                                            </p>
+                                        </div>
+
+                                        <Button
+                                            type="button"
+                                            size="icon"
+                                            variant="ghost"
+                                            className="shrink-0 text-destructive"
+                                            onClick={() => removeOption(index)}
+                                            aria-label={`Remove ${option.name}`}
+                                        >
+                                            <Trash2 className="h-4 w-4" />
+                                        </Button>
                                     </div>
 
-                                    <Button
-                                        type="button"
-                                        size="icon"
-                                        variant="ghost"
-                                        className="shrink-0 text-destructive"
-                                        onClick={() => removeOption(index)}
-                                        aria-label={`Remove ${option.name}`}
-                                    >
-                                        <Trash2 className="h-4 w-4" />
-                                    </Button>
-                                </div>
-
-                                <div className="flex flex-wrap gap-2">
-                                    {option.values.map((value) => (
-                                        <span
-                                            key={value}
-                                            className="inline-flex items-center gap-1 rounded-full border bg-background px-3 py-1.5 text-sm"
-                                        >
-                                            {value}
-                                            <button
-                                                type="button"
-                                                className="rounded-full p-0.5 text-muted-foreground hover:text-destructive"
-                                                aria-label={`Remove ${value}`}
-                                                onClick={() =>
-                                                    removeOptionValue(
-                                                        index,
-                                                        value,
-                                                    )
-                                                }
+                                    <div className="flex flex-wrap gap-2">
+                                        {option.values.map((value) => (
+                                            <span
+                                                key={value}
+                                                className="inline-flex items-center gap-1 rounded-full border bg-background px-3 py-1.5 text-sm"
                                             >
-                                                <X className="h-3.5 w-3.5" />
-                                            </button>
-                                        </span>
-                                    ))}
-                                </div>
-
-                                <div className="flex gap-2">
-                                    <Input
-                                        placeholder={`Add another ${option.name.toLowerCase()}...`}
-                                        value={valueInputs[index] ?? ""}
-                                        onChange={(event) =>
-                                            setValueInputs((previous) => ({
-                                                ...previous,
-                                                [index]: event.target.value,
-                                            }))
-                                        }
-                                        onKeyDown={(event) => {
-                                            if (event.key === "Enter") {
-                                                event.preventDefault();
-                                                addOptionValue(index);
-                                            }
-                                        }}
-                                    />
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="icon"
-                                        className="h-11 w-11 shrink-0"
-                                        disabled={
-                                            !(valueInputs[index] ?? "").trim()
-                                        }
-                                        onClick={() => addOptionValue(index)}
-                                        aria-label="Add choice"
-                                    >
-                                        <Plus className="h-4 w-4" />
-                                    </Button>
-                                </div>
-                            </div>
-                        ))}
-
-                        <div className="space-y-3 rounded-xl border border-dashed p-3">
-                            <div>
-                                <p className="font-medium">
-                                    {options.length
-                                        ? "Add another option"
-                                        : "Add your first option"}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                    For example: Size, Color, Volume or
-                                    Width.
-                                </p>
-                            </div>
-
-                            <div className="space-y-2">
-                                <Label>Choose an option</Label>
-                                <Select
-                                    value={selectedAttribute}
-                                    onValueChange={(value) => {
-                                        setSelectedAttribute(value);
-                                        setCustomAttributeName("");
-                                        setOptionMessage("");
-                                    }}
-                                >
-                                    <SelectTrigger className="h-12">
-                                        <SelectValue placeholder="Select an option..." />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {COMMON_ATTRIBUTES.filter(
-                                            (name) =>
-                                                !options.some(
-                                                    (option) =>
-                                                        option.name.toLowerCase() ===
-                                                        name.toLowerCase(),
-                                                ),
-                                        ).map((name) => (
-                                            <SelectItem
-                                                key={name}
-                                                value={name}
-                                            >
-                                                {name}
-                                            </SelectItem>
+                                                {value}
+                                                <button
+                                                    type="button"
+                                                    className="rounded-full p-0.5 text-muted-foreground hover:text-destructive"
+                                                    aria-label={`Remove ${value}`}
+                                                    onClick={() =>
+                                                        removeOptionValue(
+                                                            index,
+                                                            value,
+                                                        )
+                                                    }
+                                                >
+                                                    <X className="h-3.5 w-3.5" />
+                                                </button>
+                                            </span>
                                         ))}
-                                        <SelectItem value="custom">
-                                            Create my own option
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            {isCustomAttribute && (
-                                <div className="space-y-2">
-                                    <Label>What should it be called?</Label>
-                                    <Input
-                                        placeholder="e.g. Fragrance, Model, Fit"
-                                        value={customAttributeName}
-                                        onChange={(event) =>
-                                            setCustomAttributeName(
-                                                event.target.value,
-                                            )
-                                        }
-                                    />
-                                </div>
-                            )}
-
-                            {selectedAttribute && (
-                                <div className="space-y-3">
-                                    <Label>Enter the available choices</Label>
+                                    </div>
 
                                     <div className="flex gap-2">
                                         <Input
-                                            placeholder="Enter one choice, e.g. 50ml"
-                                            value={valueInput}
+                                            placeholder={`Add another ${option.name.toLowerCase()}...`}
+                                            value={valueInputs[index] ?? ""}
                                             onChange={(event) =>
-                                                setValueInput(
-                                                    event.target.value,
-                                                )
+                                                setValueInputs((previous) => ({
+                                                    ...previous,
+                                                    [index]: event.target.value,
+                                                }))
                                             }
                                             onKeyDown={(event) => {
                                                 if (event.key === "Enter") {
                                                     event.preventDefault();
-                                                    addDraftValue();
+                                                    addOptionValue(index);
                                                 }
                                             }}
                                         />
                                         <Button
                                             type="button"
                                             variant="outline"
-                                            className="h-11 shrink-0"
-                                            disabled={!valueInput.trim()}
-                                            onClick={addDraftValue}
+                                            size="icon"
+                                            className="h-11 w-11 shrink-0"
+                                            disabled={
+                                                !(valueInputs[index] ?? "").trim()
+                                            }
+                                            onClick={() => addOptionValue(index)}
+                                            aria-label="Add choice"
                                         >
                                             <Plus className="h-4 w-4" />
-                                            Add
                                         </Button>
                                     </div>
-
-                                    {draftValues.length > 0 && (
-                                        <div className="flex flex-wrap gap-2 rounded-lg bg-muted/40 p-3">
-                                            {draftValues.map((value) => (
-                                                <span
-                                                    key={value}
-                                                    className="inline-flex items-center gap-1 rounded-full border bg-background px-3 py-1.5 text-sm"
-                                                >
-                                                    {value}
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            removeDraftValue(
-                                                                value,
-                                                            )
-                                                        }
-                                                        aria-label={`Remove ${value}`}
-                                                    >
-                                                        <X className="h-3.5 w-3.5" />
-                                                    </button>
-                                                </span>
-                                            ))}
-                                        </div>
-                                    )}
-
-                                    <Button
-                                        type="button"
-                                        className="h-11 w-full"
-                                        disabled={
-                                            !attributeName ||
-                                            (!draftValues.length &&
-                                                !valueInput.trim()) ||
-                                            options.some(
-                                                (option) =>
-                                                    option.name.toLowerCase() ===
-                                                    attributeName.toLowerCase(),
-                                            )
-                                        }
-                                        onClick={addOption}
-                                    >
-                                        <Plus className="h-4 w-4" />
-                                        Save this option
-                                    </Button>
                                 </div>
-                            )}
+                            ))}
 
-                            {optionMessage && (
-                                <p className="rounded-lg bg-muted p-3 text-sm text-destructive">
-                                    {optionMessage}
-                                </p>
-                            )}
-                        </div>
+                            <div className="space-y-3 rounded-xl border border-dashed p-3">
+                                <div>
+                                    <p className="font-medium">
+                                        {options.length
+                                            ? "Add another option"
+                                            : "Add your first option"}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                        For example: Size, Color, Volume or
+                                        Width.
+                                    </p>
+                                </div>
 
-                        {options.length === 0 && (
-                            <div className="flex gap-2 rounded-lg bg-blue-50 p-3 text-sm text-blue-800 dark:bg-blue-950/30 dark:text-blue-200">
-                                <Info className="mt-0.5 h-4 w-4 shrink-0" />
-                                <p>
-                                    If customers don't need to choose anything,
-                                    leave this section empty. You can set one
-                                    price and stock quantity.
-                                </p>
+                                <div className="space-y-2">
+                                    <Label>Choose an option</Label>
+                                    <Select
+                                        value={selectedAttribute}
+                                        onValueChange={(value) => {
+                                            setSelectedAttribute(value);
+                                            setCustomAttributeName("");
+                                            setOptionMessage("");
+                                        }}
+                                    >
+                                        <SelectTrigger className="h-12">
+                                            <SelectValue placeholder="Select an option..." />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {COMMON_ATTRIBUTES.filter(
+                                                (name) =>
+                                                    !options.some(
+                                                        (option) =>
+                                                            option.name.toLowerCase() ===
+                                                            name.toLowerCase(),
+                                                    ),
+                                            ).map((name) => (
+                                                <SelectItem
+                                                    key={name}
+                                                    value={name}
+                                                >
+                                                    {name}
+                                                </SelectItem>
+                                            ))}
+                                            <SelectItem value="custom">
+                                                Create my own option
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+
+                                {isCustomAttribute && (
+                                    <div className="space-y-2">
+                                        <Label>What should it be called?</Label>
+                                        <Input
+                                            placeholder="e.g. Fragrance, Model, Fit"
+                                            value={customAttributeName}
+                                            onChange={(event) =>
+                                                setCustomAttributeName(
+                                                    event.target.value,
+                                                )
+                                            }
+                                        />
+                                    </div>
+                                )}
+
+                                {selectedAttribute && (
+                                    <div className="space-y-3">
+                                        <Label>Enter the available choices</Label>
+
+                                        <div className="flex gap-2">
+                                            <Input
+                                                placeholder="Enter one choice, e.g. 50ml"
+                                                value={valueInput}
+                                                onChange={(event) =>
+                                                    setValueInput(
+                                                        event.target.value,
+                                                    )
+                                                }
+                                                onKeyDown={(event) => {
+                                                    if (event.key === "Enter") {
+                                                        event.preventDefault();
+                                                        addDraftValue();
+                                                    }
+                                                }}
+                                            />
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                className="h-11 shrink-0"
+                                                disabled={!valueInput.trim()}
+                                                onClick={addDraftValue}
+                                            >
+                                                <Plus className="h-4 w-4" />
+                                                Add
+                                            </Button>
+                                        </div>
+
+                                        {draftValues.length > 0 && (
+                                            <div className="flex flex-wrap gap-2 rounded-lg bg-muted/40 p-3">
+                                                {draftValues.map((value) => (
+                                                    <span
+                                                        key={value}
+                                                        className="inline-flex items-center gap-1 rounded-full border bg-background px-3 py-1.5 text-sm"
+                                                    >
+                                                        {value}
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                removeDraftValue(
+                                                                    value,
+                                                                )
+                                                            }
+                                                            aria-label={`Remove ${value}`}
+                                                        >
+                                                            <X className="h-3.5 w-3.5" />
+                                                        </button>
+                                                    </span>
+                                                ))}
+                                            </div>
+                                        )}
+
+                                        <Button
+                                            type="button"
+                                            className="h-11 w-full"
+                                            disabled={
+                                                !attributeName ||
+                                                (!draftValues.length &&
+                                                    !valueInput.trim()) ||
+                                                options.some(
+                                                    (option) =>
+                                                        option.name.toLowerCase() ===
+                                                        attributeName.toLowerCase(),
+                                                )
+                                            }
+                                            onClick={addOption}
+                                        >
+                                            <Plus className="h-4 w-4" />
+                                            Save this option
+                                        </Button>
+                                    </div>
+                                )}
+
+                                {optionMessage && (
+                                    <p className="rounded-lg bg-muted p-3 text-sm text-destructive">
+                                        {optionMessage}
+                                    </p>
+                                )}
                             </div>
-                        )}
-                    </Card>
-                </section>
+                        </Card>
+                    </section>
+                )}
 
                 {/* STEP 2: PRICE AND STOCK */}
                 <section className="space-y-3">
                     <div>
                         <div className="flex items-center gap-2">
-                            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-                                2
-                            </span>
+                            {showOptions && (
+                                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
+                                    2
+                                </span>
+                            )}
                             <h3 className="text-base font-semibold">
                                 Set price and stock
                             </h3>
@@ -1355,7 +1387,6 @@ export function ImageSheetForm({
                 </div>
             )}
 
-            {/* STICKY MOBILE ACTIONS */}
             <div className="sheet-footer sticky bottom-0 z-10 flex items-center justify-between gap-2 border-t bg-background px-3 py-3 pb-[calc(env(safe-area-inset-bottom)+0.75rem)] sm:px-4">
                 <Button
                     type="button"
