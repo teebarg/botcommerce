@@ -32,6 +32,18 @@ FUNNELS: dict[str, list[str]] = {
         "push_message_clicked",
         "push_message_dismissed",
     ],
+    # /card link-in-bio page: views, which button was tapped, and visits that left with no tap.
+    "card": [
+        "card_viewed",
+        "card_click_whatsapp",
+        "card_click_telegram",
+        "card_click_store",
+        "card_click_tiktok",
+        "card_click_instagram",
+        "card_click_facebook",
+        "card_click_email",
+        "card_no_click",
+    ],
     "sales": [
         "product_added_to_cart",
         "checkout_started",

@@ -4,7 +4,9 @@ import { useTikTokBrowser } from "@/hooks/useTikTokBrowser";
 import { useConfig } from "@/providers/store-provider";
 import { APP_URL } from "@/utils";
 import { seo } from "@/utils/seo";
+import { track } from "@/lib/analytics";
 import { createFileRoute } from "@tanstack/react-router";
+import { useEffect, useRef } from "react";
 
 const whatsappMessage = "Hi, I saw you on TikTok and I would like to order.";
 
@@ -26,7 +28,45 @@ export const Route = createFileRoute("/card")({
     component: LinkPage,
 });
 
+type CardTarget = "whatsapp" | "telegram" | "store" | "tiktok" | "instagram" | "facebook" | "email";
+
+/**
+ * Tracks one visit to /card: a view, every tap (by target), and a single
+ * "card_no_click" if the visitor leaves without tapping anything.
+ */
+function useCardTracking() {
+    const clicked = useRef(false);
+    const viewed = useRef(false);
+    const bounced = useRef(false);
+
+    useEffect(() => {
+        if (!viewed.current) {
+            viewed.current = true;
+            track("card_viewed");
+        }
+        // A tap opens a new tab, which also hides this page, so the click flag decides what the exit means.
+        const onLeave = () => {
+            if (document.visibilityState === "hidden" && !clicked.current && !bounced.current) {
+                bounced.current = true;
+                track("card_no_click");
+            }
+        };
+        document.addEventListener("visibilitychange", onLeave);
+        window.addEventListener("pagehide", onLeave);
+        return () => {
+            document.removeEventListener("visibilitychange", onLeave);
+            window.removeEventListener("pagehide", onLeave);
+        };
+    }, []);
+
+    return (target: CardTarget) => () => {
+        clicked.current = true;
+        track(`card_click_${target}`);
+    };
+}
+
 function LinkPage() {
+    const onClick = useCardTracking();
     const { shop_name, shop_description, facebook, instagram, tiktok, telegram, whatsapp, frontend_host, shop_email } = useConfig();
     const inTikTok = useTikTokBrowser();
     return (
@@ -79,6 +119,7 @@ function LinkPage() {
                             : `https://wa.me/${whatsapp}?text=${encodeURIComponent(whatsappMessage)}`
                     }
                     icon={WhatsAppIcon}
+                    onClick={onClick("whatsapp")}
                     title="Order on WhatsApp"
                     hint="Fastest way to buy."
                 />
@@ -86,24 +127,38 @@ function LinkPage() {
                     brand="telegram"
                     href={inTikTok ? `tg://resolve?domain=${telegram}` : `https://t.me/${telegram}`}
                     icon={TelegramIcon}
+                    onClick={onClick("telegram")}
                     title="Order on Telegram"
                     hint="Prefer Telegram? Message us there."
                 />
-                <GhostLink href={frontend_host} icon={BagIcon}>
+                <GhostLink href={frontend_host} icon={BagIcon} onClick={onClick("store")}>
                     Browse the store
                 </GhostLink>
 
                 <h2 className="mt-2 text-xs font-medium tracking-[0.08em] text-muted-foreground uppercase">Follow and stay in touch</h2>
                 <nav aria-label="Social media" className="divide-y divide-line overflow-hidden rounded-[18px] border border-line bg-card">
-                    <SocialRow href={`https://www.tiktok.com/@${tiktok}`} icon={TikTokIcon} label="Follow on TikTok" handle={`@${tiktok}`} />
+                    <SocialRow
+                        href={`https://www.tiktok.com/@${tiktok}`}
+                        icon={TikTokIcon}
+                        onClick={onClick("tiktok")}
+                        label="Follow on TikTok"
+                        handle={`@${tiktok}`}
+                    />
                     <SocialRow
                         href={`https://www.instagram.com/${instagram}`}
                         icon={InstagramIcon}
+                        onClick={onClick("instagram")}
                         label="Follow on Instagram"
                         handle={`@${instagram}`}
                     />
-                    <SocialRow href={`https://www.facebook.com/${facebook}`} icon={FacebookIcon} label="Follow on Facebook" handle={`/${facebook}`} />
-                    <SocialRow href={`mailto:${shop_email}`} icon={MailIcon} label="Email us" handle={shop_email} />
+                    <SocialRow
+                        href={`https://www.facebook.com/${facebook}`}
+                        icon={FacebookIcon}
+                        onClick={onClick("facebook")}
+                        label="Follow on Facebook"
+                        handle={`/${facebook}`}
+                    />
+                    <SocialRow href={`mailto:${shop_email}`} icon={MailIcon} onClick={onClick("email")} label="Email us" handle={shop_email} />
                 </nav>
 
                 {/* <p className="mt-2 text-center text-xs leading-snug text-muted-foreground">Nationwide delivery</p> */}
