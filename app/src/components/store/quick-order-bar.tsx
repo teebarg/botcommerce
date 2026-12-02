@@ -133,12 +133,12 @@ export function QuickOrderBar({ items, onRemove, onQuantityChange, onClear, isSy
                         <span className="flex items-center gap-1 text-sm font-semibold">{items.length} selected · {unitCount} {unitCount === 1 ? "unit" : "units"} <ChevronUp className={cn("h-4 w-4 transition-transform", expanded && "rotate-180")} /></span>
                         <span className="block text-xs text-muted-foreground">{currency(total)} · Review</span>
                     </button>
-                    <Button type="button" variant="outline" size="lg" aria-label="Order via WhatsApp" disabled={!whatsapp} onClick={sendToWhatsApp} className="h-10 gap-1.5 rounded-xl border-emerald-700 px-3 text-emerald-800 hover:bg-emerald-900">
-                        <WhatsAppIcon className="h-4 w-4" />
+                    <Button type="button" size="lg" aria-label="Order via WhatsApp" disabled={!whatsapp} onClick={sendToWhatsApp} className="h-10 gap-1.5 rounded-xl px-3 hover:bg-emerald-900 bg-emerald-800 text-white">
+                        <WhatsAppIcon className="h-5 w-5" />
                         <span className="inline">Use WhatsApp</span>
                     </Button>
                     <Button type="button" size="lg" disabled={ checkingOut || isSyncing} onClick={checkoutOnWebsite} className="h-10 rounded-xl px-3.5">
-                        <ShoppingBag className="h-4 w-4" />
+                        <ShoppingBag className="h-5 w-5" />
                         {checkingOut ? "Preparing…" : isSyncing ? "Syncing…" : "Checkout"}
                     </Button>
                 </div>

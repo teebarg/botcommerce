@@ -3,7 +3,7 @@ import type { ProductSearch } from "@/schemas/product";
 import { cn } from "@/utils/cn";
 import { Badge } from "@/components/ui/badge";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { Check, Info, Maximize2, Plus } from "lucide-react";
+import { Check, Maximize2, Plus } from "lucide-react";
 import { getPriceInfo, productOptions } from "@/lib/variant";
 import LazyImage from "@/components/LazyImage";
 import { PriceLabel } from "../price-label";
@@ -143,7 +143,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, className, onClick, 
                     {attributes.slice(0, 3).map((attr: string, index: number) => <span key={index} className="rounded-xs bg-white/15 px-1.5 py-0.5 text-[9px] font-medium text-white/90">{attr}</span>)}
                     {attributes.length > 3 && <span className="px-1 text-[9px] font-medium text-white/70">+{attributes.length - 3}</span>}
                 </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <div className="mt-1 flex flex-wrap items-center gap-1.5">
                     <PriceLabel info={priceInfo} tone="light" size="lg" />
                     {showDiscountBadge && <span className="rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-medium text-destructive-foreground">{discountLabel}</span>}
                 </div>
