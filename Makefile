@@ -98,6 +98,10 @@ dpg:
 dpm:
 	$(DOCKER_COMPOSE) exec backend uv run prisma migrate dev
 
+.PHONY: dpm-prod
+dpm-prod:
+	cd backend && uv run prisma migrate dev
+
 .PHONY: db-reset
 db-reset:
 	$(DOCKER_COMPOSE) exec backend prisma migrate reset --force
@@ -268,6 +272,10 @@ smkwds:
 .PHONY: run-script
 run-script:
 	$(DOCKER_COMPOSE) exec backend uv run python scripts/$(script).py
+
+.PHONY: run-script-prod
+run-script-prod:
+	cd backend && uv run python scripts/$(script).py
 
 
 # ==========================================
