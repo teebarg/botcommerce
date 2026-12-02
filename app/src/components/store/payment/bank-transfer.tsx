@@ -18,7 +18,6 @@ const BankTransfer: React.FC<BankTransferProps> = ({ amount, canContinue, hint }
             <div className="mx-4 flex-1">
                 <BankDetails amount={amount} />
             </div>
-            {/* This button places the order; the transfer itself happens in the customer's bank app. */}
             <PayFooter
                 label={`Place order · ${currency(amount)}`}
                 isLoading={placeOrder.isPending}

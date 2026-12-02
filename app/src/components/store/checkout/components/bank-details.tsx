@@ -6,7 +6,6 @@ import { useConfig } from "@/providers/store-provider";
 
 interface Props {
     order_number?: string;
-    /** Amount the customer needs to transfer. */
     amount?: number;
 }
 

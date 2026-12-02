@@ -21,7 +21,6 @@ interface PaymentStepProps {
     onBack?: () => void;
 }
 
-// Shown in this order; the first available one is pre-selected.
 const METHOD_ORDER: PaymentMethod[] = [PaymentMethod.PAYSTACK, PaymentMethod.BANK_TRANSFER, PaymentMethod.CASH_ON_DELIVERY];
 
 const METHOD_DESCRIPTION: Partial<Record<PaymentMethod, string>> = {
@@ -54,8 +53,6 @@ const PaymentStep: React.FC<PaymentStepProps> = ({ cart, onBack }) => {
     );
 
     // Pre-select a valid payment method so the pay button is ready as soon as the screen opens.
-    // This also corrects a stale choice (e.g. "pay at pickup" left over after switching to home delivery).
-    // It runs once per set of available methods, so a failed save can't trigger a retry loop.
     const lastAutoKey = React.useRef("");
     const current = cart?.payment_method;
     React.useEffect(() => {
@@ -70,7 +67,6 @@ const PaymentStep: React.FC<PaymentStepProps> = ({ cart, onBack }) => {
     const activeMethod = cart?.payment_method && available.includes(cart.payment_method) ? cart.payment_method : undefined;
     const showPay = Boolean(cart) && !isCartEmpty && !hasOutOfStock && !isFree;
 
-    // Why the pay button is disabled (if it is), in plain words.
     const blockReason = hasOutOfStock
         ? "Remove out-of-stock items to continue"
         : !cart?.phone

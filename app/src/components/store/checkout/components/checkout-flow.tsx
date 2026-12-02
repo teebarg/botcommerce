@@ -15,8 +15,7 @@ interface CheckoutFlowProps {
 const CheckoutFlow: React.FC<CheckoutFlowProps> = ({ cart }) => {
     const deliveryReady = isDeliveryReady(cart);
 
-    // Returning customers whose cart already has a delivery method + address land straight on
-    // payment. Delivery stays one tap away (step indicator or "Change" on the payment step).
+    // Returning customers whose cart already has a delivery method + address land straight on payment.
     const [currentStep, setCurrentStep] = useState<CheckoutStep>(() => (deliveryReady ? "payment" : "delivery"));
 
     // If delivery stops being valid while on payment (e.g. the address was removed), go back.

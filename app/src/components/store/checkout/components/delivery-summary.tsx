@@ -18,10 +18,6 @@ const FALLBACK_NAME: Record<string, string> = {
     PICKUP: "Store pickup",
 };
 
-/**
- * Read-only recap of what was chosen on the delivery step, shown on the payment step so the
- * customer can confirm where it's going (and what it costs) at the moment they pay.
- */
 const DeliverySummary: React.FC<DeliverySummaryProps> = ({ cart, onChange }) => {
     const { data } = useDeliveryOptions();
     const { address: storeAddress } = useConfig();

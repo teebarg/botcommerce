@@ -10,11 +10,6 @@ interface OrderReconciliationProps {
     cart: Cart;
 }
 
-/**
- * Mobile order summary (on larger screens the sidebar does this job).
- * Collapsed by default so the payment choice stays near the top of the screen, but the total is always
- * visible, and it opens itself when something needs attention (an item went out of stock).
- */
 export function OrderReconciliation({ cart }: OrderReconciliationProps) {
     const items = cart.items ?? [];
     const outOfStockItems = items.filter((item: CartItem) => item.variant?.status === "OUT_OF_STOCK");

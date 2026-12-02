@@ -86,7 +86,6 @@ export function getPriceInfo(product: { variants?: ProductVariant[] | null }) {
 
     for (const variant of variants) {
         const price = variant.price;
-        // An old price only counts when it is higher than the current price.
         const compareAtPrice = variant.old_price && variant.old_price > price ? variant.old_price : price;
         const percent = compareAtPrice > price ? Math.round(((compareAtPrice - price) / compareAtPrice) * 100) : 0;
 

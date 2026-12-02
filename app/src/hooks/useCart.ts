@@ -129,16 +129,13 @@ export const useUpdateCartDetails = () => {
 
 
 type SelectionVars = {
-    /** What gets sent to the server. */
     update: CartUpdate;
     /** What the UI should show immediately, before the server answers. */
     patch?: Partial<Cart>;
 };
 
 /**
- * Saves a checkout choice (delivery method, address, payment method) without making the
- * customer wait: the cart cache is patched instantly, no success toast is shown, and the
- * change is rolled back (with one error toast) only if the server rejects it.
+ * Use optimistic updates to save the customer's choices (address, shipping method, payment method) to the cart.
  */
 export const useCheckoutSelection = () => {
     const queryClient = useQueryClient();

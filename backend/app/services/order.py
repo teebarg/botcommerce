@@ -240,8 +240,6 @@ class OrderService:
             logger.error(f"Failed to create order for cart {cart.cart_number}: {e}", exc_info=True)
             raise HTTPException(status_code=500, detail="We couldn't place your order. Please try again.")
 
-        # Everything below runs after the commit, so a worker can never see a half-written order
-        # and a slow queue/cache call never holds the transaction open.
         try:
             await self.queue.enqueue_job("order_created", order_id=new_order.id)
         except Exception as e:

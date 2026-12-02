@@ -28,7 +28,6 @@ function RouteComponent() {
         retry: 2,
     });
 
-    // Side effects belong in an effect, not in render.
     useEffect(() => {
         if (!data) return;
         queryClient.invalidateQueries({ queryKey: ["cart"] });
@@ -39,9 +38,7 @@ function RouteComponent() {
         return <PaymentLoading />;
     }
 
-    // We only land here when we couldn't confirm the payment. That is not the same as "declined":
-    // it can also be a network drop or Paystack being slow, and the customer may already have been
-    // debited. So we don't blame their card, and we tell them not to pay twice.
+    // We only land here when we couldn't confirm the payment. That is not the same as "declined"
     if (error) {
         return (
             <EmptyState

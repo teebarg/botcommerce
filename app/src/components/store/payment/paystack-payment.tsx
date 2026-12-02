@@ -27,8 +27,6 @@ export function PaystackPayment({ amount, canContinue, hint }: PaystackPaymentPr
             </div>
             <PayFooter
                 label={`Pay ${currency(amount)}`}
-                // isPending stays true while the payment page is being prepared, so the button can't be
-                // double-tapped, and it resets on failure (a manual "loading" flag would get stuck).
                 isLoading={placeOrder.isPending}
                 disabled={!canContinue}
                 hint={hint}

@@ -28,8 +28,7 @@ const AddressStep: React.FC<AddressStepProps> = ({ cart }) => {
     const selectedId = selected?.id?.toString() ?? "";
 
     const selectAddress = (addr: Address) => {
-        // The cart needs a contact number too. If it doesn't have one yet, reuse the one on the
-        // address so the customer isn't asked for the same thing twice on the next screen.
+        // Reuse phone number if the cart doesn't have one yet.
         const adoptPhone = !cart.phone && addr.phone ? addr.phone : undefined;
         saveSelection({
             update: {
@@ -44,8 +43,7 @@ const AddressStep: React.FC<AddressStepProps> = ({ cart }) => {
         });
     };
 
-    // Returning customers: addresses come back newest first, so the most recently added one
-    // is the best guess. Pre-select it; they can switch with one tap.
+    // Use the most recently added address. Pre-select it; they can switch with one tap.
     useEffect(() => {
         if (didAutoSelect.current || isLoading || selected || addresses.length === 0) return;
         didAutoSelect.current = true;
@@ -62,8 +60,6 @@ const AddressStep: React.FC<AddressStepProps> = ({ cart }) => {
             <h2 className="text-lg font-bold">Deliver to</h2>
 
             {addresses.length === 0 ? (
-                // First order: no saved addresses yet, so show the form right here instead of
-                // hiding it behind a button.
                 <div className="rounded-2xl border border-border bg-card p-4">
                     <CheckoutAddressForm inline cart={cart} />
                 </div>

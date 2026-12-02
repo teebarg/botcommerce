@@ -24,8 +24,7 @@ const DeliveryStep: React.FC<DeliveryStepProps> = ({ cart, onComplete }) => {
 
     const selectOption = React.useCallback(
         (item: DeliveryOption) => {
-            // Shipping is the only thing that changes the total here, so we can show the new total
-            // instantly. When wallet credit is applied the server recalculates it, so we wait for that.
+            // Optimistic updates are fine here because the server will recalculate the total and correct it if needed.
             const total = cart.wallet_used > 0 ? cart.total : Math.max(0, cart.total - (cart.shipping_fee ?? 0) + item.amount);
             saveSelection({
                 update: { shipping_method: item.id },
@@ -35,8 +34,7 @@ const DeliveryStep: React.FC<DeliveryStepProps> = ({ cart, onComplete }) => {
         [cart.total, cart.shipping_fee, cart.wallet_used, saveSelection]
     );
 
-    // Start the customer with a sensible choice already made: home delivery if it's offered,
-    // otherwise whatever is available. They can still change it, but most people just continue.
+    // Start the customer with a sensible choice already made.
     React.useEffect(() => {
         if (didAutoSelect.current || !deliveryOptions?.length || cart.shipping_method) return;
         didAutoSelect.current = true;

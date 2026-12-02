@@ -7,11 +7,9 @@ interface PayFooterProps {
     onClick: () => void;
     isLoading?: boolean;
     disabled?: boolean;
-    /** Tells the customer why the button is disabled, so it never feels broken. */
     hint?: string | null;
 }
 
-/** The pinned call-to-action shared by every payment method. */
 export const PayFooter: React.FC<PayFooterProps> = ({ label, onClick, isLoading = false, disabled = false, hint }) => (
     <div className="checkout-footer flex-col items-stretch gap-2 md:flex-row md:items-center md:justify-end">
         {hint && (

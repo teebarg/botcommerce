@@ -11,11 +11,6 @@ interface AddressItemProp {
     address: Address;
 }
 
-/**
- * A selectable address in checkout. Editing is available (a typo found at the last minute is
- * common), but deleting is intentionally not: it lives in Account > Addresses, so it can't be
- * hit by accident right next to the thing the customer is trying to select.
- */
 export const AddressCard: React.FC<AddressItemProp> = ({ address }) => {
     const state = useOverlayTriggerState({});
     const fullName = [address.first_name, address.last_name].filter(Boolean).join(" ");
