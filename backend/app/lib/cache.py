@@ -108,7 +108,7 @@ async def purge_cdn_urls(*paths: str) -> None:
     """Purge exact URLs from Cloudflare's edge cache, accounting for Vary: Origin."""
     origins: list[str] = [
         settings.FRONTEND_HOST,  # Frontend browser
-        settings.DOMAIN,  # FastAPI docs / direct api
+        settings.server_host,  # FastAPI docs / direct api
     ]
 
     if not settings.is_production:

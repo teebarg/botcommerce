@@ -10,13 +10,13 @@ class CacheInvalidationService:
         """Purge exact URLs from Cloudflare's edge cache, accounting for Vary: Origin."""
         origins: list[str] = [
             settings.FRONTEND_HOST,
-            settings.DOMAIN
+            settings.server_host
         ]
 
         # Build the specific cache keys Cloudflare is tracking
         purge_files = []
         for p in paths:
-            url: str = f"{settings.DOMAIN}{p}"
+            url: str = f"{settings.server_host}{p}"
             for origin in origins:
                 purge_files.append({
                     "url": url,

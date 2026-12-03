@@ -40,10 +40,10 @@ class Settings(BaseSettings):
     @computed_field  # type: ignore[misc]
     @property
     def server_host(self) -> str:
+        domain = self.DOMAIN.removeprefix("https://").removeprefix("http://").rstrip("/")
         # Use HTTPS for anything other than local development
-        if self.ENVIRONMENT == "local":
-            return f"http://{self.DOMAIN}"
-        return f"https://{self.DOMAIN}"
+        scheme = "http" if self.ENVIRONMENT == "local" else "https"
+        return f"{scheme}://{domain}"
 
     ADMIN_EMAIL: str = "teebarg01@gmail.com"
     VAPID_PRIVATE_KEY: str = ""
