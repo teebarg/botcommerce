@@ -51,7 +51,9 @@ const config = defineConfig({
                 ],
             },
             injectManifest: {
-                globDirectory: ".output/public",
+                // globDirectory: ".output/public",
+                globDirectory: process.env.VERCEL ? ".vercel/output/static" : ".output/public",
+                dontCacheBustURLsMatching: /^assets\//,
                 globPatterns: [
                     "assets/main-*.js",
                     "assets/vendor-clerk-*.js",
@@ -65,7 +67,7 @@ const config = defineConfig({
                 globIgnores: ["**/node_modules/**/*", "assets/account*", "assets/_adminLayout*", "assets/admin.*", "**/*.lazy-*.js"],
             },
             devOptions: {
-                enabled: false,
+                enabled: true,
                 type: "module",
             },
         }),
