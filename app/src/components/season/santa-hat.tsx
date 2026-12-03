@@ -1,6 +1,5 @@
 import { isChristmasSeason } from "@/lib/season";
 
-/** Small Santa hat that sits on the corner of the logo tile. Renders nothing outside the season. */
 export function SantaHat({ className = "" }: { className?: string }) {
     if (!isChristmasSeason()) return null;
     return (
