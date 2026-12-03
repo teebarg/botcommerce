@@ -1,5 +1,6 @@
 import { BagIcon, FacebookIcon, InstagramIcon, MailIcon, TelegramIcon, TikTokIcon, WhatsAppIcon } from "@/components/card/icons";
 import { ActionLink, GhostLink, SocialRow } from "@/components/card/links";
+import { ChristmasBanner } from "@/components/season/christmas-banner";
 import { useTikTokBrowser } from "@/hooks/useTikTokBrowser";
 import { useConfig } from "@/providers/store-provider";
 import { APP_URL } from "@/utils";
@@ -79,6 +80,7 @@ function LinkPage() {
                         top of the screen, then <span className="font-medium">Open in browser</span>.
                     </p>
                 )}
+                <ChristmasBanner title="Christmas orders are open." text="Message us to order before the 25th." className="rounded-2xl" />
                 {/* Business card */}
                 <section className="flex flex-col gap-4 rounded-3xl border border-line bg-card p-4">
                     <div className="flex items-center gap-3.5">

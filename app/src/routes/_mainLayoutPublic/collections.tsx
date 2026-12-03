@@ -12,6 +12,7 @@ import { productFeedInfiniteQuery } from "@/queries/user.queries";
 import { useAutoHideChrome } from "@/hooks/useAutoHideChrome";
 import { APP_URL } from "@/utils";
 import { seo } from "@/utils/seo";
+import { ChristmasBanner } from "@/components/season/christmas-banner";
 
 export const Route = createFileRoute("/_mainLayoutPublic/collections")({
     validateSearch: FeedQuerySchema,
@@ -20,7 +21,7 @@ export const Route = createFileRoute("/_mainLayoutPublic/collections")({
         return queryClient.fetchInfiniteQuery(productFeedInfiniteQuery(search));
     },
     head: ({ loaderData, match }) => {
-        const shopName = match.context.config.shop_name
+        const shopName = match.context.config.shop_name;
         const firstPage = loaderData?.pages?.[0];
         const firstProduct = firstPage?.products?.[0];
         const rawImage = firstProduct?.image || firstProduct?.images?.[0];
@@ -63,6 +64,7 @@ function RouteComponent() {
                     </div>
                 </aside>
                 <main className="w-full flex-1 relative rounded-xl">
+                    <ChristmasBanner />
                     <FilterChips />
                     <Suspense fallback={<PageLoader variant="grid" />}>
                         <ProductFeed params={{ ...search }} />

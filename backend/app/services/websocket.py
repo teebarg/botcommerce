@@ -42,7 +42,7 @@ class InMemoryWebSocketManager:
                 del self.connections[str(user_id)]
                 self.heartbeats.pop(str(user_id), None)
             except Exception as e:
-                logger.error(f"❌ Failed to disconnect user {user_id}: {e}")
+                logger.warning(f"❌ Failed to disconnect user {user_id}: {e}")
             logger.debug(f"👋 User {user_id} disconnected.")
 
     async def send_to_user(self, user_id: str, data: dict, message_type: str = "general") -> bool:

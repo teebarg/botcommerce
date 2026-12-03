@@ -11,6 +11,7 @@ import LocalizedClientLink from "@/components/ui/link";
 import { useConfig } from "@/providers/store-provider";
 import { currency } from "@/utils";
 import { useCart } from "@/providers/cart-provider";
+import { SantaHat } from "@/components/season/santa-hat";
 
 const StoreNavbar = () => {
     const { isAuthenticated } = useRouteContext({ strict: false });
@@ -41,8 +42,9 @@ const StoreNavbar = () => {
                     <div className="flex items-center gap-1.5 shrink-0">
                         <BackButton />
                         <Link to="/" className="active:scale-95 transition-transform">
-                            <div className="w-9 h-9 rounded-xl bg-primary flex items-center justify-center shadow-xs shadow-primary/20">
+                            <div className="relative w-9 h-9 rounded-xl bg-primary flex items-center justify-center shadow-xs shadow-primary/20">
                                 <ShoppingBag className="w-4.5 h-4.5 text-white" />
+                                <SantaHat />
                             </div>
                         </Link>
                     </div>
@@ -83,8 +85,9 @@ const StoreNavbar = () => {
                 <div className="hidden md:flex items-center justify-between h-16 w-full gap-4">
                     <div className="flex items-center gap-6">
                         <LocalizedClientLink href="/" className="flex items-center gap-2">
-                            <div className="w-9 h-9 rounded-lg bg-primary flex items-center justify-center">
+                            <div className="relative w-9 h-9 rounded-lg bg-primary flex items-center justify-center">
                                 <ShoppingBag className="w-5 h-5 text-white" />
+                                <SantaHat />
                             </div>
                             <span className="font-display text-xl font-semibold text-foreground hidden sm:block">{shop_name}</span>
                         </LocalizedClientLink>

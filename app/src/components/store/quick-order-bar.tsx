@@ -22,7 +22,9 @@ function buildMessage(items: SelectedItem[], origin: string): string {
         const name = item.label ? `${item.name} (${item.label})` : item.name;
         return `${index + 1}. ${name} × ${item.quantity} — ${currency(item.price * item.quantity)}\n   ${origin}/products/${item.slug}`;
     });
-    return `Hello! I'd like to order the following items:\n\n${lines.join("\n\n")}\n\nSubtotal: ${currency(total)}\n\nPlease confirm availability and delivery fee. Thank you!`;
+    return `Hello! I'd like to order the following items:\n\n${lines.join("\n\n")}\n\nSubtotal: ${currency(
+        total
+    )}\n\nPlease confirm availability and delivery fee. Thank you!`;
 }
 
 export function QuickOrderBar({ items, onRemove, onQuantityChange, onClear, isSyncing = false }: QuickOrderBarProps) {
@@ -99,27 +101,64 @@ export function QuickOrderBar({ items, onRemove, onQuantityChange, onClear, isSy
                 <div
                     id="quick-order-list"
                     aria-hidden={!expanded}
-                    className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-out", expanded ? "mb-3 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}
+                    className={cn(
+                        "grid transition-[grid-template-rows,opacity] duration-300 ease-out",
+                        expanded ? "mb-3 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
+                    )}
                 >
                     <div className="min-h-0 overflow-hidden">
                         <div className="flex items-center justify-between pb-1">
                             <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Selected items</p>
-                            <button type="button" onClick={onClear} disabled={!expanded} className="text-xs text-muted-foreground underline underline-offset-2">Clear cart</button>
+                            <button
+                                type="button"
+                                onClick={onClear}
+                                disabled={!expanded}
+                                className="text-xs text-muted-foreground underline underline-offset-2"
+                            >
+                                Clear cart
+                            </button>
                         </div>
                         <ul className="max-h-[38vh] divide-y divide-border overflow-y-auto overscroll-contain">
                             {items.map((item) => (
                                 <li key={item.variantId} className="flex items-center gap-3 py-2">
-                                    {item.image ? <img src={item.image} alt="" loading="lazy" className="h-14 w-11 shrink-0 rounded-md bg-muted object-cover" /> : <div className="h-14 w-11 shrink-0 rounded-md bg-muted" />}
+                                    {item.image ? (
+                                        <img src={item.image} alt="" loading="lazy" className="h-14 w-11 shrink-0 rounded-md bg-muted object-cover" />
+                                    ) : (
+                                        <div className="h-14 w-11 shrink-0 rounded-md bg-muted" />
+                                    )}
                                     <div className="min-w-0 flex-1">
                                         <p className="truncate text-sm font-medium">{item.name}</p>
-                                        <p className="text-xs text-muted-foreground">{item.label ? `${item.label} · ` : ""}{currency(item.price)} each</p>
+                                        <p className="text-xs text-muted-foreground">
+                                            {item.label ? `${item.label} · ` : ""}
+                                            {currency(item.price)} each
+                                        </p>
                                         <div className="mt-1 inline-flex items-center rounded-full border bg-background/70">
-                                            <button type="button" aria-label={`Decrease ${item.name} quantity`} disabled={item.quantity <= 1} onClick={() => onQuantityChange(item.variantId, item.quantity - 1)} className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground disabled:opacity-30">−</button>
+                                            <button
+                                                type="button"
+                                                aria-label={`Decrease ${item.name} quantity`}
+                                                disabled={item.quantity <= 1}
+                                                onClick={() => onQuantityChange(item.variantId, item.quantity - 1)}
+                                                className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground disabled:opacity-30"
+                                            >
+                                                −
+                                            </button>
                                             <span className="min-w-6 text-center text-xs font-medium tabular-nums">{item.quantity}</span>
-                                            <button type="button" aria-label={`Increase ${item.name} quantity`} onClick={() => onQuantityChange(item.variantId, item.quantity + 1)} className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground">+</button>
+                                            <button
+                                                type="button"
+                                                aria-label={`Increase ${item.name} quantity`}
+                                                onClick={() => onQuantityChange(item.variantId, item.quantity + 1)}
+                                                className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground"
+                                            >
+                                                +
+                                            </button>
                                         </div>
                                     </div>
-                                    <button type="button" onClick={() => onRemove(item.variantId)} aria-label={`Remove ${item.name}`} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground active:scale-90">
+                                    <button
+                                        type="button"
+                                        onClick={() => onRemove(item.variantId)}
+                                        aria-label={`Remove ${item.name}`}
+                                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground active:scale-90"
+                                    >
                                         <X className="h-5 w-5" />
                                     </button>
                                 </li>
@@ -129,16 +168,38 @@ export function QuickOrderBar({ items, onRemove, onQuantityChange, onClear, isSy
                 </div>
 
                 <div className="flex items-center gap-2.5">
-                    <button type="button" onClick={() => setExpanded((value) => !value)} aria-expanded={expanded} aria-controls="quick-order-list" className="min-w-0 flex-1 rounded-lg py-1 text-left outline-none">
-                        <span className="flex items-center gap-1 text-sm font-semibold">{items.length} selected · {unitCount} {unitCount === 1 ? "unit" : "units"} <ChevronUp className={cn("h-4 w-4 transition-transform", expanded && "rotate-180")} /></span>
+                    <button
+                        type="button"
+                        onClick={() => setExpanded((value) => !value)}
+                        aria-expanded={expanded}
+                        aria-controls="quick-order-list"
+                        className="min-w-0 flex-1 rounded-lg py-1 text-left outline-none"
+                    >
+                        <span className="flex items-center gap-1 text-sm font-semibold">
+                            {items.length} selected · {unitCount} {unitCount === 1 ? "unit" : "units"}{" "}
+                            <ChevronUp className={cn("h-4 w-4 transition-transform", expanded && "rotate-180")} />
+                        </span>
                         <span className="block text-xs text-muted-foreground">{currency(total)} · Review</span>
                     </button>
-                    <Button type="button" size="lg" aria-label="Order via WhatsApp" disabled={!whatsapp} onClick={sendToWhatsApp} className="h-10 gap-1.5 rounded-xl px-3 hover:bg-emerald-900 bg-emerald-800 text-white">
-                        <WhatsAppIcon className="h-5 w-5" />
-                        <span className="inline">Use WhatsApp</span>
+                    <Button
+                        type="button"
+                        size="lg"
+                        aria-label="Order via WhatsApp"
+                        disabled={!whatsapp}
+                        onClick={sendToWhatsApp}
+                        className="h-10 gap-1.5 rounded-xl px-3 hover:bg-emerald-900 bg-emerald-800 text-white"
+                    >
+                        <WhatsAppIcon className="h-4 w-4" />
+                        <span className="inline">WhatsApp</span>
                     </Button>
-                    <Button type="button" size="lg" disabled={ checkingOut || isSyncing} onClick={checkoutOnWebsite} className="h-10 rounded-xl px-3.5">
-                        <ShoppingBag className="h-5 w-5" />
+                    <Button
+                        type="button"
+                        size="lg"
+                        disabled={checkingOut || isSyncing}
+                        onClick={checkoutOnWebsite}
+                        className="h-10 rounded-xl px-3.5"
+                    >
+                        <ShoppingBag className="h-4 w-4" />
                         {checkingOut ? "Preparing…" : isSyncing ? "Syncing…" : "Checkout"}
                     </Button>
                 </div>
