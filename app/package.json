@@ -13,7 +13,7 @@
     "scripts": {
         "dev-debug": "echo 'Debug mode - container will stay alive' && tail -f /dev/null",
         "dev": "cross-env NODE_OPTIONS=--use-system-ca vite dev",
-        "build": "vite build",
+        "build": "node -e \"require('fs').rmSync('public/sw.js',{force:true})\" && vite build",
         "preview": "vite preview",
         "test": "vitest run",
         "format": "biome format",

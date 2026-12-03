@@ -1,7 +1,7 @@
 /* eslint-disable no-restricted-globals */
 import { precacheAndRoute, cleanupOutdatedCaches } from "workbox-precaching";
 import { registerRoute } from "workbox-routing";
-import { StaleWhileRevalidate, NetworkFirst } from "workbox-strategies";
+import { StaleWhileRevalidate, NetworkFirst, CacheFirst } from "workbox-strategies";
 import { ExpirationPlugin } from "workbox-expiration";
 import { CacheableResponsePlugin } from "workbox-cacheable-response";
 
@@ -22,9 +22,16 @@ const PRIVATE_API = /\/(recommend|review-status)(\/|$)/;
 
 precacheAndRoute(self.__WB_MANIFEST);
 
+// Hashed build files never change, so serve them from cache without revalidating.
 registerRoute(
-    ({ request, url }) => request.destination === "script" && (url.pathname.includes(".lazy-") || url.pathname.includes("/assets/")),
-    new StaleWhileRevalidate({ cacheName: "route-chunks" })
+    ({ url }) => url.origin === self.location.origin && url.pathname.startsWith("/assets/"),
+    new CacheFirst({
+        cacheName: "route-chunks",
+        plugins: [
+            new CacheableResponsePlugin({ statuses: [200] }),
+            new ExpirationPlugin({ maxEntries: 200, maxAgeSeconds: 30 * 24 * 60 * 120 }),
+        ],
+    })
 );
 
 // Target TanStack Server Functions (Read-Only)
@@ -197,5 +204,5 @@ self.addEventListener("message", (event) => {
 });
 
 self.addEventListener("activate", (event) => {
-    event.waitUntil(self.clients.claim());
+    event.waitUntil(Promise.all([self.clients.claim(), caches.delete("api-nav-cache")]));
 });
