@@ -36,7 +36,7 @@ const config = defineConfig({
             registerType: "autoUpdate",
             outDir: "public",
             injectRegister: "auto",
-            includeAssets: ["robots.txt", "favicon.ico", "favicon-32x32.png", "favicon-16x16.png", "icon.png", "placeholder.jpg", "pr-logo.png"],
+            includeAssets: ["favicon.ico", "placeholder.jpg", "pr-logo.png"],
             manifest: {
                 name: "Revoque",
                 short_name: "Revoque",
@@ -51,23 +51,18 @@ const config = defineConfig({
                 ],
             },
             injectManifest: {
-                // globDirectory: ".output/public",
                 globDirectory: process.env.VERCEL ? ".vercel/output/static" : ".output/public",
-                dontCacheBustURLsMatching: /^assets\//,
                 globPatterns: [
                     "assets/main-*.js",
-                    "assets/vendor-clerk-*.js",
-                    "assets/vendor-stately-*.js",
-                    "assets/radix-*.js",
                     "assets/icons-*.js",
-                    "assets/_mainLayout-*.js",
                     "assets/styles-*.css",
-                    "assets/*.woff2",
+                    "assets/lexend-latin-wght-*.woff2",
+                    "assets/outfit-latin-wght-*.woff2",
                 ],
-                globIgnores: ["**/node_modules/**/*", "assets/account*", "assets/_adminLayout*", "assets/admin.*", "**/*.lazy-*.js"],
+                dontCacheBustURLsMatching: /^assets\//,
             },
             devOptions: {
-                enabled: true,
+                enabled: false,
                 type: "module",
             },
         }),
@@ -83,18 +78,10 @@ const config = defineConfig({
             external: ["node:stream", "node:stream/web", "node:async_hooks"],
             output: {
                 experimentalMinChunkSize: 5000,
+                // Only group icons (avoids many tiny requests). Other manual groups pulled
+                // shared code into them and forced Clerk and Radix onto every page.
                 manualChunks(id) {
-                    const filepath = id.replace(/\\/g, "/");
-                    if (filepath.includes("node_modules")) {
-                        if (filepath.includes("lucide-react")) return "icons";
-                        if (filepath.includes("@radix-ui")) return "radix";
-                        if (filepath.includes("@clerk/")) return "vendor-clerk";
-                        if (filepath.includes("react-stately")) return "vendor-stately";
-
-                        if (filepath.includes("src/components/ui/")) {
-                            return "shared-ui-primitives";
-                        }
-                    }
+                    if (id.includes("lucide-react")) return "icons";
                 },
             },
         },
