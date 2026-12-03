@@ -108,6 +108,14 @@ function RouteComponent() {
                 setSelectedImages(new Set());
                 setIsLoading(false);
             }
+
+            if (msg.status === "failed") {
+                toast.error("Bulk action failed", {
+                    id: BULK_ACTION_TOAST_ID,
+                    description: msg.error || "Something went wrong. Check the server logs.",
+                });
+                setIsLoading(false);
+            }
         }
     });
 
@@ -191,9 +199,9 @@ function RouteComponent() {
                     onLoadMore={fetchNextPage}
                     hasMore={hasNextPage}
                     isLoading={isFetchingNextPage}
-                    renderItem={(item: GalleryImage, idx: number) => (
+                    renderItem={(item: GalleryImage) => (
                         <GalleryCard
-                            key={idx}
+                            key={item.id}
                             image={item}
                             isSelected={selectedImages.has(item?.id)}
                             selectionMode={selectionMode}

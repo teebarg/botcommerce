@@ -289,6 +289,11 @@ class GalleryService:
 
             await self.db.productimage.delete_many(where={"id": {"in": [img.id for img in images]}})
 
+            await self.cache_srv.invalidate(
+                tags=["products", "stats-trends", *[f"product:{pid}" for pid in product_ids]]
+            )
+            await self.invalidate()
+
             storage_result, index_result = await asyncio.gather(
                 remove_storage_fn(safe_to_purge),
                 delete_index_fn(product_ids),
