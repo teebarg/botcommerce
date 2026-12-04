@@ -8,7 +8,6 @@ import { ShoppingBag, ShoppingCart } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { TAB_ITEM_CLASS, TabIcon } from "@/components/layout/TabIcon";
 
-
 interface CartComponentProps {
     variant?: "icon" | "tab";
 }
@@ -26,7 +25,7 @@ const CartComponent: React.FC<CartComponentProps> = ({ variant = "icon" }) => {
                 className={TAB_ITEM_CLASS}
             >
                 <TabIcon className={cn(cartCount > 0 && "text-accent")}>
-                    <ShoppingCart className="h-7 w-7" />
+                    <ShoppingCart className="h-[22px] w-[22px]" strokeWidth={1.9} />
                     {cartCount > 0 && (
                         <span className="absolute -top-0.5 right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-medium text-accent-foreground">
                             {cartCount > 99 ? "99+" : cartCount}
@@ -55,6 +54,8 @@ const CartComponent: React.FC<CartComponentProps> = ({ variant = "icon" }) => {
                 </>
             }
             trigger={trigger}
+            side={variant === "tab" ? "bottom" : "right"}
+            sheetClassName={variant === "tab" ? "h-[88dvh] max-h-[88dvh] rounded-t-2xl pb-[max(1rem,env(safe-area-inset-bottom))]" : undefined}
         >
             {state.isOpen && <CartDetails cart={cart!} onClose={state.close} />}
         </Overlay>
