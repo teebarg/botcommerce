@@ -41,9 +41,9 @@ const StoreMenuComp: React.FC = () => {
             <DrawerTrigger asChild>
                 <button type="button" data-status={state.isOpen ? "active" : undefined} className={TAB_ITEM_CLASS}>
                     <TabIcon>
-                        <MenuIcon className="h-7 w-7" />
+                        <MenuIcon className="h-[22px] w-[22px]" strokeWidth={1.9} />
                     </TabIcon>
-                    Menu
+                    More
                 </button>
             </DrawerTrigger>
             <DrawerContent aria-describedby={undefined} className="drawer-safe">

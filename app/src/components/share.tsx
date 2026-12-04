@@ -34,10 +34,10 @@ export default function ShareButton({ text = "Check out these products in our co
             text={text}
             trigger={
                 <button
-                    className="h-12 w-12 rounded-full bg-foreground flex items-center justify-center shadow-lg transition-transform"
+                    className="flex h-10 w-10 items-center justify-center rounded-full border border-border/80 bg-background/95 text-muted-foreground shadow-md backdrop-blur transition-transform active:scale-95"
                     aria-label="Share this page"
                 >
-                    <Share2 className="h-5 w-5 text-background" strokeWidth={2} />
+                    <Share2 className="h-[17px] w-[17px]" strokeWidth={1.9} />
                 </button>
             }
         />

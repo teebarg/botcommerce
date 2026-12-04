@@ -16,14 +16,13 @@ interface NavLink {
 const NAV: NavLink[] = [
     { icon: Home, label: "Home", href: "/", exact: true },
     { icon: Search, label: "Shop", href: "/collections" },
-    { icon: User, label: "Account", href: "/account" },
 ];
 
 const ButtonNav = () => {
     const navRef = useRef<HTMLElement>(null);
 
-    // Publish the nav's real height (safe-area included) as --bottom-nav-h so other fixed bars,
-    // like the quick-order bar, can sit above it. It reads 0 when the nav is hidden.
+    // Publish the nav's real height (safe-area included) so the quick-order dock and floating
+    // collection controls can position themselves directly above it.
     useEffect(() => {
         const el = navRef.current;
         if (!el) return;
@@ -42,7 +41,7 @@ const ButtonNav = () => {
         <nav
             ref={navRef}
             aria-label="Main"
-            className="md:hidden [html[data-quick-order]_&]:hidden fixed bottom-0 inset-x-0 z-40 glass shadow-xl transition-transform duration-300 motion-reduce:transition-none [html[data-chrome-hidden]_&]:translate-y-full"
+            className="md:hidden fixed bottom-0 inset-x-0 z-40 border-t border-border/60 bg-background/95 shadow-[0_-6px_24px_rgba(0,0,0,0.05)] backdrop-blur-xl transition-transform duration-300 motion-reduce:transition-none [html[data-chrome-hidden]_&]:translate-y-full"
             style={{ paddingBottom: `calc(var(--sab) + 8px)` }}
         >
             <ul className="flex items-stretch justify-around px-2 pt-2">
@@ -50,7 +49,7 @@ const ButtonNav = () => {
                     <li key={href} className="min-w-0 flex-1">
                         <Link to={href} activeOptions={{ exact }} preload={false} className={TAB_ITEM_CLASS}>
                             <TabIcon>
-                                <Icon className="h-7 w-7" />
+                                <Icon className="h-[22px] w-[22px]" strokeWidth={1.9} />
                             </TabIcon>
                             {label}
                         </Link>
@@ -58,6 +57,14 @@ const ButtonNav = () => {
                 ))}
                 <li className="min-w-0 flex-1">
                     <CartComponent variant="tab" />
+                </li>
+                <li className="min-w-0 flex-1">
+                    <Link to="/account" preload={false} className={TAB_ITEM_CLASS}>
+                        <TabIcon>
+                            <User className="h-[22px] w-[22px]" strokeWidth={1.9} />
+                        </TabIcon>
+                        Account
+                    </Link>
                 </li>
                 <li className="min-w-0 flex-1">
                     <StoreMenuComp />
