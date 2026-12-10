@@ -6,6 +6,8 @@ import { useEffect, useRef, useState } from "react";
 import { cn } from "@/utils/cn";
 import { useNavigate } from "@tanstack/react-router";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { WhatsAppIcon } from "../card/icons";
+import { useConfig } from "@/providers/store-provider";
 
 interface QuickOrderBarProps {
     items: SelectedItem[];
@@ -15,7 +17,19 @@ interface QuickOrderBarProps {
     isSyncing?: boolean;
 }
 
+function buildMessage(items: SelectedItem[], origin: string): string {
+    const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+    const lines = items.map((item, index) => {
+        const name = item.label ? `${item.name} (${item.label})` : item.name;
+        return `${index + 1}. ${name} × ${item.quantity} — ${currency(item.price * item.quantity)}\n   ${origin}/products/${item.slug}`;
+    });
+    return `Hello! I'd like to order the following items:\n\n${lines.join("\n\n")}\n\nSubtotal: ${currency(
+        total
+    )}\n\nPlease confirm availability and delivery fee. Thank you!`;
+}
+
 export function QuickOrderBar({ items, onRemove, onQuantityChange, onClear, isSyncing = false }: QuickOrderBarProps) {
+    const { whatsapp } = useConfig();
     const navigate = useNavigate();
     const [expanded, setExpanded] = useState(false);
     const [visible, setVisible] = useState(items.length > 0);
@@ -59,6 +73,13 @@ export function QuickOrderBar({ items, onRemove, onQuantityChange, onClear, isSy
     const total = items.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const unitCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
+    const sendToWhatsApp = () => {
+        if (!items.length) return;
+        const base = whatsapp ? `https://wa.me/${whatsapp}` : "https://wa.me/";
+        const url = `${base}?text=${encodeURIComponent(buildMessage(items, window.location.origin))}`;
+        window.open(url, "_blank", "noopener,noreferrer");
+    };
+
     const checkoutOnWebsite = async () => {
         if (!items.length || checkingOut || isSyncing) return;
         setCheckingOut(true);
@@ -76,7 +97,8 @@ export function QuickOrderBar({ items, onRemove, onQuantityChange, onClear, isSy
                 ref={barRef}
                 className={cn(
                     "fixed inset-x-0 bottom-[calc(var(--bottom-nav-h,0px))] z-30 border-t border-border/70 bg-background/95 px-3 py-2.5 shadow-[0_-8px_28px_rgba(0,0,0,0.07)] backdrop-blur-xl supports-[backdrop-filter]:bg-background/85 transition-[bottom] duration-300 md:hidden",
-                    exiting ? "animate-quick-order-exit pointer-events-none" : "animate-quick-order-enter"
+                    exiting ? "animate-quick-order-exit pointer-events-none" : "animate-quick-order-enter",
+                    "[html[data-chrome-hidden]_&]:-bottom-[var(--sab)]"
                 )}
             >
                 <div className="mx-auto flex max-w-6xl items-center gap-3">
@@ -94,16 +116,29 @@ export function QuickOrderBar({ items, onRemove, onQuantityChange, onClear, isSy
                         </span>
                         <span className="block text-xs font-medium tabular-nums text-muted-foreground">{currency(total)} · Review order</span>
                     </button>
-                    <Button
-                        type="button"
-                        size="lg"
-                        disabled={!items.length || checkingOut || isSyncing}
-                        onClick={checkoutOnWebsite}
-                        className="h-11 shrink-0 gap-2 rounded-xl px-4 text-sm font-semibold shadow-sm"
-                    >
-                        <ShoppingBag className="h-4 w-4" />
-                        {checkingOut ? "Preparing…" : isSyncing ? "Syncing…" : "Checkout"}
-                    </Button>
+                    <div className="flex gap-1 items-center">
+                        <Button
+                            type="button"
+                            size="md"
+                            aria-label="Order via WhatsApp"
+                            disabled={!whatsapp || !items.length || checkingOut || isSyncing}
+                            onClick={sendToWhatsApp}
+                            className="h-11 rounded-xl hover:bg-emerald-900 bg-emerald-800 text-white"
+                        >
+                            <WhatsAppIcon className="h-4 w-4" />
+                            <span className="inline">WhatsApp</span>
+                        </Button>
+                        <Button
+                            type="button"
+                            size="md"
+                            className="h-11 rounded-xl"
+                            disabled={!items.length || checkingOut || isSyncing}
+                            onClick={checkoutOnWebsite}
+                        >
+                            <ShoppingBag className="h-4 w-4" />
+                            {checkingOut ? "Preparing checkout…" : isSyncing ? "Syncing order…" : "checkout"}
+                        </Button>
+                    </div>
                 </div>
             </div>
 
@@ -177,16 +212,29 @@ export function QuickOrderBar({ items, onRemove, onQuantityChange, onClear, isSy
                                 Clear order
                             </button>
                         </div>
-                        <Button
-                            type="button"
-                            size="lg"
-                            className="h-12 w-full rounded-xl"
-                            disabled={!items.length || checkingOut || isSyncing}
-                            onClick={checkoutOnWebsite}
-                        >
-                            <ShoppingBag className="mr-2 h-4 w-4" />
-                            {checkingOut ? "Preparing checkout…" : isSyncing ? "Syncing order…" : "Continue to checkout"}
-                        </Button>
+                        <div className="flex gap-2 items-center">
+                            <Button
+                                type="button"
+                                size="lg"
+                                aria-label="Order via WhatsApp"
+                                disabled={!whatsapp || !items.length || checkingOut || isSyncing}
+                                onClick={sendToWhatsApp}
+                                className="h-12 w-full rounded-xl hover:bg-emerald-900 bg-emerald-800 text-white"
+                            >
+                                <WhatsAppIcon className="mr-2 h-4 w-4" />
+                                <span className="inline">WhatsApp</span>
+                            </Button>
+                            <Button
+                                type="button"
+                                size="lg"
+                                className="h-12 w-full rounded-xl"
+                                disabled={!items.length || checkingOut || isSyncing}
+                                onClick={checkoutOnWebsite}
+                            >
+                                <ShoppingBag className="mr-2 h-4 w-4" />
+                                {checkingOut ? "Preparing checkout…" : isSyncing ? "Syncing order…" : "Continue to checkout"}
+                            </Button>
+                        </div>
                     </div>
                 </SheetContent>
             </Sheet>

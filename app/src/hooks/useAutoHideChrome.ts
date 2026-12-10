@@ -36,7 +36,7 @@ export function useAutoHideChrome({ enabled = true, threshold = 12, topOffset = 
             const typing = active instanceof HTMLElement && active.matches("input, textarea, select, [contenteditable='true']");
 
             // Keep navigation and the compact order dock available while the customer is building an order.
-            if (root.hasAttribute("data-quick-order") || typing || y < topOffset || maxY - y < bottomOffset) {
+            if (typing || y < topOffset || maxY - y < bottomOffset) {
                 setHidden(false);
                 lastY = y;
                 return;
