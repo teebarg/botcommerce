@@ -17,7 +17,7 @@ from app.models.product import (
     VariantStructure,
 )
 from app.prisma_client import Prisma
-from app.services.cache import CacheService
+from app.services.cache import CacheService, publish_ws
 from prisma.fields import Json
 
 logger = get_logger(__name__)
@@ -29,6 +29,10 @@ class GalleryService:
         self.db = db
         self.ws_manager = websocket_manager
         self.cache_srv = cache_srv
+
+    async def notify(self, data: dict, message_type: str = "bulk_action") -> None:
+        """Websocket message to every worker's clients (goes through Redis, not this process's memory)."""
+        await publish_ws(self.cache_srv.redis, data, message_type)
 
     @staticmethod
     def _build_variant_data(payload) -> dict[str, Any]:
@@ -271,7 +275,7 @@ class GalleryService:
             where={"id": {"in": payload.files}}, include={"product": True}
         )
         if not images:
-            await self.ws_manager.broadcast_to_all({"status": "failed", "error": "No images found"}, "bulk_action")
+            await self.notify({"status": "failed", "error": "No images found"})
             return
 
         try:
@@ -311,10 +315,10 @@ class GalleryService:
             if isinstance(index_result, Exception):
                 logger.error(f"Search index delete failed: {index_result}")
 
-            await self.ws_manager.broadcast_to_all({"status": "completed"}, "bulk_action")
+            await self.notify({"status": "completed"})
         except Exception as e:
             logger.error(f"Error processing bulk delete: {str(e)}")
-            await self.ws_manager.broadcast_to_all({"status": "failed", "error": str(e)}, "bulk_action")
+            await self.notify({"status": "failed", "error": str(e)})
 
     async def create_metadata(self, image_id: int, payload: ProductImageMetadata) -> int:
         self._validate_dynamic_variants(payload)
@@ -655,12 +659,12 @@ class GalleryService:
             await self.invalidate()
         await index_products_fn(product_ids=product_ids)
         status = "completed" if not failed_ids else "partial"
-        await self.ws_manager.broadcast_to_all({
+        await self.notify({
             "status": status,
             "failed_ids": failed_ids,
             "success_count": len(images) - len(failed_ids),
             "skipped_stock_count": len(set(skipped_stock_ids)),
-        }, "bulk_action")
+        })
 
     async def invalidate(self, tags: list[str] | None = None) -> None:
         """Invalidate gallery."""

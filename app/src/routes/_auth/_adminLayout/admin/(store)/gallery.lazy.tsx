@@ -12,6 +12,7 @@ import { type GalleryImage, PaginatedGalleryImages } from "@/schemas";
 import { api } from "@/utils/api";
 import { cn } from "@/utils/cn";
 import { createLazyFileRoute } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
 import { LayoutDashboard, RectangleVertical } from "lucide-react";
 import { useWebSocketMessage } from "@/providers/realtime-provider";
 import { useCallback, useMemo, useState } from "react";
@@ -23,6 +24,7 @@ export const Route = createLazyFileRoute("/_auth/_adminLayout/admin/(store)/gall
 
 function RouteComponent() {
     const params = Route.useSearch();
+    const queryClient = useQueryClient();
     const { open, setOpen } = useLightbox();
     const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
     const [selectionMode, setSelectionMode] = useState<boolean>(false);
@@ -78,6 +80,7 @@ function RouteComponent() {
     useWebSocketMessage((msg) => {
         if (msg.type === "image_upload") {
             if (msg.status === "completed") {
+                queryClient.invalidateQueries({ queryKey: ["gallery"] });
                 toast.success("Products uploaded");
                 setIsLoading(false);
             } else if (msg.status === "processing" && !isLoading) {
@@ -91,6 +94,7 @@ function RouteComponent() {
             }
 
             if (msg.status === "completed" || msg.status === "partial") {
+                queryClient.invalidateQueries({ queryKey: ["gallery"] });
                 if (msg.status === "completed") {
                     toast.success("Bulk update completed", {
                         id: BULK_ACTION_TOAST_ID,
@@ -110,6 +114,7 @@ function RouteComponent() {
             }
 
             if (msg.status === "failed") {
+                queryClient.invalidateQueries({ queryKey: ["gallery"] });
                 toast.error("Bulk action failed", {
                     id: BULK_ACTION_TOAST_ID,
                     description: msg.error || "Something went wrong. Check the server logs.",
