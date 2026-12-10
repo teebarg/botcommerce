@@ -14,7 +14,7 @@ import { cn } from "@/utils/cn";
 import { createLazyFileRoute } from "@tanstack/react-router";
 import { LayoutDashboard, RectangleVertical } from "lucide-react";
 import { useWebSocketMessage } from "@/providers/realtime-provider";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 export const Route = createLazyFileRoute("/_auth/_adminLayout/admin/(store)/gallery")({
@@ -119,7 +119,8 @@ function RouteComponent() {
         }
     });
 
-    const handleSelectionChange = (imageId: number, selected: boolean) => {
+    // Stable identities so memoized GalleryCards don't all re-render on every parent update.
+    const handleSelectionChange = useCallback((imageId: number, selected: boolean) => {
         setSelectedImages((prev) => {
             const newSet = new Set(prev);
 
@@ -131,12 +132,15 @@ function RouteComponent() {
 
             return newSet;
         });
-    };
+    }, []);
 
-    const handleClick = (id: number) => {
-        setSelectedImageId(id);
-        setOpen(true);
-    };
+    const handleClick = useCallback(
+        (id: number) => {
+            setSelectedImageId(id);
+            setOpen(true);
+        },
+        [setOpen]
+    );
 
     const handleBulkDelete = async () => {
         if (selectedImages.size === 0) return;

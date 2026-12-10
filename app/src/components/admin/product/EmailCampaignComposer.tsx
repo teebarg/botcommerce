@@ -112,7 +112,7 @@ export function EmailCampaignComposer({ productIds, onSubmit }: Props) {
     return (
         <div className="grid min-h-screen grid-cols-1 bg-zinc-50 lg:grid-cols-2">
             <main className="border-r border-zinc-200 bg-white max-h-[95vh] overflow-auto flex-1">
-                <div className="sticky top-0 z-20 border-b border-zinc-200 bg-white/95 backdrop-blur">
+                <div className="sticky top-0 z-20 border-b border-zinc-200 bg-white/95">
                     <div className="flex items-center justify-between px-6 py-4">
                         <div>
                             <h1 className="text-lg font-semibold text-zinc-900">Email Campaign</h1>
@@ -280,7 +280,7 @@ export function EmailCampaignComposer({ productIds, onSubmit }: Props) {
                         </div>
                     </section>
 
-                    <div className="sticky bottom-0 -mx-6 border-t border-zinc-200 bg-white/95 px-6 py-4 backdrop-blur">
+                    <div className="sticky bottom-0 -mx-6 border-t border-zinc-200 bg-white/95 px-6 py-4">
                         <div className="flex items-center justify-between gap-4">
                             <div className="text-sm text-zinc-500">
                                 {productIds.length} product

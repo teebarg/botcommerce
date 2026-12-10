@@ -27,8 +27,7 @@ export default function LazyImage({
     }, []);
 
     return (
-        <div className={cn("relative overflow-hidden", className)} style={{ aspectRatio: aspect }}>
-            {!loaded && <div className="absolute inset-0 animate-pulse bg-gradient-to-b from-background to-secondary" />}
+        <div className={cn("relative overflow-hidden bg-gradient-to-b from-background to-secondary", className)} style={{ aspectRatio: aspect }}>
             <Image
                 ref={attach}
                 src={src}
@@ -38,7 +37,7 @@ export default function LazyImage({
                 sizes={sizes}
                 fittingType="fill"
                 onLoad={() => setLoaded(true)}
-                className={cn("h-full w-full object-cover transition-opacity duration-700", loaded ? "opacity-100" : "opacity-0")}
+                className={cn("h-full w-full object-cover transition-opacity duration-200", loaded ? "opacity-100" : "opacity-0")}
             />
         </div>
     );

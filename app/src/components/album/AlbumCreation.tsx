@@ -167,7 +167,7 @@ export function AlbumCreation({ onClose, productIds }: AlbumCreationProps) {
                             <span className="shrink-0 pb-1 text-xs text-muted-foreground">{productIds.length} selected</span>
                         </div>
 
-                        <div className="sticky bottom-0 mt-2 border-t border-border bg-background/95 py-4 backdrop-blur-md">
+                        <div className="sticky bottom-0 mt-2 border-t border-border bg-background/95 py-4">
                             <form className="grid gap-3 grid-cols-2" onSubmit={createAlbum}>
                                 <div className="space-y-2 col-span-2">
                                     <Label htmlFor="album-title">Album title</Label>

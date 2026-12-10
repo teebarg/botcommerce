@@ -8,6 +8,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useRouterState } from "@tanstack/react-router";
 import { FilterSidebarLogic, FilterSidebarRef } from "./filter-sidebar-logic";
 import { useSearch } from "@tanstack/react-router";
+import { cn } from "@/utils/cn";
 
 interface MobileFilterProps {}
 
@@ -103,10 +104,13 @@ const MobileFilter: React.FC<MobileFilterProps> = ({}) => {
             }
             trigger={
                 <button
-                    className="relative w-12 h-12 rounded-full bg-foreground flex items-center justify-center shadow-lg transition-transform"
+                    className={cn(
+                        "relative flex h-11 w-11 items-center justify-center rounded-full border shadow-lg backdrop-blur transition-transform active:scale-95",
+                        activeCount > 0 ? "border-foreground bg-foreground text-background" : "border-border/80 bg-background/95 text-foreground"
+                    )}
                     aria-label="Open filters"
                 >
-                    <SlidersHorizontal className="w-5 h-5 text-background" strokeWidth={2} />
+                    <SlidersHorizontal className="h-[18px] w-[18px]" strokeWidth={1.9} />
                     {activeCount > 0 && (
                         <span className="absolute -top-0.5 -right-0.5 flex h-4.5 min-w-4.5 px-1 items-center justify-center rounded-full bg-primary text-[9px] font-black text-primary-foreground border-2 border-background">
                             {activeCount}

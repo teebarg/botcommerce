@@ -11,7 +11,6 @@ import { QuickOrderBar } from "@/components/store/quick-order-bar";
 import { OptionsSheet } from "@/components/store/products/options-sheet";
 import { cn } from "@/utils/cn";
 import { toSelectedItem, useQuickOrderSelection } from "@/hooks/useQuickOrderSelection";
-import { FloatingViewToggle } from "../floating-view-toggle";
 import FloatingActionDeck from "./floating-deck";
 
 interface Props {
@@ -29,7 +28,7 @@ export function ProductFeed({ params }: Props) {
     const { items, variantIds, toggle, remove, updateQuantity, clear, isSyncing } = useQuickOrderSelection();
     const [choosingProduct, setChoosingProduct] = useState<ProductSearch | null>(null);
 
-    const products: ProductSearch[] = data.pages.flatMap((page) => page.products);
+    const products: ProductSearch[] = useMemo(() => data.pages.flatMap((page) => page.products), [data.pages]);
 
     const selectedItems = useMemo(() => {
         const liveById = new Map(products.map((p) => [p.slug, p]));
@@ -46,6 +45,9 @@ export function ProductFeed({ params }: Props) {
         if (!hideNav) return;
         const root = document.documentElement;
         root.dataset.quickOrder = "selecting";
+        // Reveal the mobile navigation immediately if selection begins while chrome is hidden.
+        root.removeAttribute("data-chrome-hidden");
+        root.style.removeProperty("--chrome-visible");
         return () => {
             delete root.dataset.quickOrder;
         };
@@ -54,10 +56,13 @@ export function ProductFeed({ params }: Props) {
     // Stable handlers: React.memo on ProductCard only helps if these keep the same identity across renders.
     const toggleRef = useRef(toggle);
     toggleRef.current = toggle;
-    const handleProductClick = useCallback((product: ProductSearch) => {
-        setSelectedProduct(product);
-        setOpen(true);
-    }, [setOpen]);
+    const handleProductClick = useCallback(
+        (product: ProductSearch) => {
+            setSelectedProduct(product);
+            setOpen(true);
+        },
+        [setOpen]
+    );
     const handleSelect = useCallback((product: ProductSearch) => void toggleRef.current(toSelectedItem(product)), []);
     const handleChoose = useCallback((product: ProductSearch) => setChoosingProduct(product), []);
 
@@ -67,9 +72,8 @@ export function ProductFeed({ params }: Props) {
 
     return (
         <>
-            <FloatingViewToggle view={view} onChange={setView} />
-            <FloatingActionDeck />
-            <div className={cn(selectedItems.length > 0 && "pb-[calc(var(--bottom-nav-h,0px))]")}>
+            <FloatingActionDeck view={view} onViewChange={setView} />
+            <div className={cn(selectedItems.length > 0 && "pb-[calc(var(--bottom-nav-h,0px)_+_var(--quick-bar-h,0px)_+_1rem)]")}>
                 <InfiniteList hasMore={!!hasNextPage} isLoading={isFetchingNextPage} onLoadMore={fetchNextPage}>
                     <div
                         className={cn(
@@ -99,7 +103,9 @@ export function ProductFeed({ params }: Props) {
                 confirmLabel="Add to cart"
                 showWhatsApp={false}
                 selectedIds={variantIds}
-                onConfirm={(variant) => { if (choosingProduct) void toggle(toSelectedItem(choosingProduct, variant)); }}
+                onConfirm={(variant) => {
+                    if (choosingProduct) void toggle(toSelectedItem(choosingProduct, variant));
+                }}
             />
             <ImageLightbox
                 images={selectedProduct?.images?.map((i: string, idx: number) => ({ id: idx, image: i })) || []}

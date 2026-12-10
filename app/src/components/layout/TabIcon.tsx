@@ -7,13 +7,13 @@ import { cn } from "@/utils/cn";
  *  - buttons (Cart, Menu) set it themselves while their overlay is open
  */
 export const TAB_ITEM_CLASS =
-    "group flex min-h-12 w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-xs font-medium text-muted-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-[status=active]:text-foreground";
+    "group flex min-h-[3.75rem] w-full flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1 text-[11px] font-medium text-muted-foreground outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring data-[status=active]:text-foreground";
 
 export function TabIcon({ children, className }: { children: ReactNode; className?: string }) {
     return (
         <span
             className={cn(
-                "relative flex h-9 w-14 items-center justify-center rounded-xl transition-colors group-data-[status=active]:bg-gradient-primary group-data-[status=active]:text-white",
+                "relative flex h-8 w-11 items-center justify-center rounded-xl transition-colors group-data-[status=active]:bg-muted group-data-[status=active]:text-foreground",
                 className
             )}
         >
