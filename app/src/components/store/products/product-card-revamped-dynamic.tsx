@@ -92,6 +92,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, className, onClick, 
             onContextMenu={(event) => { if (lastPointerType.current === "touch") event.preventDefault(); }}
             className={cn(
                 "relative overflow-hidden bg-muted touch-pan-y select-none",
+                "[content-visibility:auto] [contain-intrinsic-size:auto_280px]",
                 "transition-[box-shadow,transform] duration-200 active:scale-[0.985]",
                 outOfStock && "opacity-65 grayscale",
                 className,

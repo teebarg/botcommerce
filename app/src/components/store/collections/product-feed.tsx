@@ -28,7 +28,7 @@ export function ProductFeed({ params }: Props) {
     const { items, variantIds, toggle, remove, updateQuantity, clear, isSyncing } = useQuickOrderSelection();
     const [choosingProduct, setChoosingProduct] = useState<ProductSearch | null>(null);
 
-    const products: ProductSearch[] = data.pages.flatMap((page) => page.products);
+    const products: ProductSearch[] = useMemo(() => data.pages.flatMap((page) => page.products), [data.pages]);
 
     const selectedItems = useMemo(() => {
         const liveById = new Map(products.map((p) => [p.slug, p]));

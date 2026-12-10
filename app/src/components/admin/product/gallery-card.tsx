@@ -2,7 +2,7 @@ import { GalleryCardActions } from "./gallery-card-actions";
 import type { GalleryImage } from "@/schemas";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/utils/cn";
-import { useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import { getPriceInfo } from "@/lib/variant";
 import { PriceLabel } from "@/components/store/price-label";
 import { useProductAttributes } from "@/hooks/useProductAttributes";
@@ -17,16 +17,21 @@ interface GalleryCardProps {
 
 type FitMode = "cover" | "contain";
 
-export function GalleryCard({ image, isSelected = false, onSelectionChange, onClick, selectionMode = false }: GalleryCardProps) {
-    if (!image) return null;
-
-    const product = image.product;
-    const variants = product?.variants || [];
-    const priceInfo = useMemo(() => getPriceInfo({ variants }), [product]);
+function GalleryCardImpl({ image, isSelected = false, onSelectionChange, onClick, selectionMode = false }: GalleryCardProps) {
+    // All hooks run before any early return (rules of hooks).
+    const product = image?.product;
+    const variants = useMemo(() => product?.variants || [], [product]);
+    const priceInfo = useMemo(() => getPriceInfo({ variants }), [variants]);
     const { attributes } = useProductAttributes(product?.variants);
-
-    const [mediaLoaded, setMediaLoaded] = useState<boolean>(false);
     const [fitMode, setFitMode] = useState<FitMode>("cover");
+
+    // Only landscape images change state; the common (portrait) case causes no re-render on load.
+    const handleImageLoad = useCallback((e: React.SyntheticEvent<HTMLImageElement>) => {
+        const { naturalWidth, naturalHeight } = e.currentTarget;
+        if (naturalWidth > naturalHeight) setFitMode("contain");
+    }, []);
+
+    if (!image) return null;
     const categories = product?.categories?.map((item) => item.name) || [];
     const combined = [...categories, ...attributes];
 
@@ -35,25 +40,17 @@ export function GalleryCard({ image, isSelected = false, onSelectionChange, onCl
     const isInactive = hasProduct && !product?.active;
     const isOutOfStock = hasProduct && totalInventory <= 0;
 
-    const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
-        const { naturalWidth, naturalHeight } = e.currentTarget;
-        if (naturalWidth && naturalHeight) {
-            const isLandscape = naturalWidth > naturalHeight;
-            setFitMode(isLandscape ? "contain" : "cover");
-        }
-        setMediaLoaded(true);
-    };
-
     return (
         <div
             className={cn(
-                "relative w-full aspect-gallery overflow-hidden bg-secondary transition-all duration-200 shadow-xs hover:shadow-md",
+                "relative w-full aspect-gallery overflow-hidden bg-secondary shadow-xs hover:shadow-md transition-shadow duration-200",
+                // Skip layout/paint for off-screen cards; `auto` remembers the real size once rendered.
+                "[content-visibility:auto] [contain-intrinsic-size:auto_280px]",
                 selectionMode ? "cursor-pointer" : "cursor-default",
             )}
             onClick={() => (selectionMode ? onSelectionChange?.(image.id, !isSelected) : onClick?.(image.id))}
         >
             <div className="absolute inset-0 w-full h-full overflow-hidden bg-muted">
-                {!mediaLoaded && <img src="/placeholder.jpg" alt="placeholder" className="absolute inset-0 w-full h-full object-cover" />}
                 <img
                     alt={product?.name || ""}
                     src={image?.image}
@@ -61,9 +58,8 @@ export function GalleryCard({ image, isSelected = false, onSelectionChange, onCl
                     loading="lazy"
                     decoding="async"
                     className={cn(
-                        "w-full h-full transition-opacity duration-500",
+                        "w-full h-full",
                         fitMode === "cover" ? "object-cover" : "object-contain",
-                        mediaLoaded ? "opacity-100" : "opacity-0",
                         isInactive || isOutOfStock ? "grayscale opacity-60" : ""
                     )}
                 />
@@ -134,3 +130,5 @@ export function GalleryCard({ image, isSelected = false, onSelectionChange, onCl
         </div>
     );
 }
+
+export const GalleryCard = memo(GalleryCardImpl);
