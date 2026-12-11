@@ -2,18 +2,6 @@ import json
 import uuid
 from typing import List, Optional
 
-from fastapi import (
-    APIRouter,
-    BackgroundTasks,
-    Depends,
-    File,
-    HTTPException,
-    Query,
-    Request,
-    Response,
-    UploadFile,
-)
-
 from app.core.config import settings
 from app.core.dependencies.cache import ArqDep
 from app.core.dependencies.product import ProductDep
@@ -23,16 +11,13 @@ from app.core.logging import get_logger
 from app.core.permissions import require_admin
 from app.lib.cache import set_public_cache
 from app.models.generic import Message
-from app.models.product import (
-    FeedProducts,
-    IndexProducts,
-    Product,
-    ReviewStatus,
-    VariantWithStatus,
-)
+from app.models.product import (FeedProducts, IndexProducts, Product,
+                                ReviewStatus, VariantWithStatus)
 from app.prisma_client import DbDep
 from app.services.cache import DEFAULT_EXPIRATION, cacheable
 from app.services.storage import ALLOWED_CONTENT_TYPES, MAX_FILE_SIZE_BYTES
+from fastapi import (APIRouter, BackgroundTasks, Depends, File, HTTPException,
+                     Query, Request, Response, UploadFile)
 from prisma.fields import Json
 
 logger = get_logger(__name__)
@@ -56,7 +41,7 @@ async def get_review_status(request: Request, product_id: int, user: UserDep, sr
 
 
 @router.get("/{id}/similar")
-@cacheable(key_prefix="similar", tags=lambda id: ["products"], cdn_ttl=600, cdn_swr=60, expire=1800)
+@cacheable(key_prefix="similar", tags=lambda id: ["products"], cdn_ttl=60, cdn_swr=30, expire=1800)
 async def recommend(request: Request, srv: ProductDep, id: int, limit: int = Query(default=20, le=100)):
     items = await srv.get_similar_products(product_id=id, limit=limit)
     return {"similar": items}
@@ -72,7 +57,7 @@ async def get_recommendations(
 
 
 @router.get("/feed")
-@cacheable(key_prefix="products:list", tags=["products"], cdn_ttl=600, cdn_swr=60, expire=1800)
+@cacheable(key_prefix="products:list", tags=["products"], cdn_ttl=60, cdn_swr=30, expire=1800)
 async def feed(
     request: Request, srv: ProductDep, search: str = "", sort: str | None = None,
     cat_ids: str = Query(default=""), collections: str = Query(default=""),
@@ -91,13 +76,13 @@ async def feed(
 
 
 @router.get("/index-products")
-@cacheable(key_prefix="products", key_builder="collections", tags=["products"], cdn_ttl=600, cdn_swr=60, expire=1800)
+@cacheable(key_prefix="products", key_builder="collections", tags=["products"], cdn_ttl=60, cdn_swr=30, expire=1800)
 async def get_index_products(request: Request, srv: ProductDep) -> IndexProducts:
     return await srv.query_collection_index()
 
 
 @router.get("/")
-@cacheable(key_prefix="products:search", tags=["products"], cdn_ttl=600, cdn_swr=60, expire=1800)
+@cacheable(key_prefix="products:search", tags=["products"], cdn_ttl=60, cdn_swr=30, expire=1800)
 async def search(
     request: Request, srv: ProductDep, search: str = "",
     collections: str = Query(default=""),
@@ -207,7 +192,7 @@ async def reindex_products(srv: ProductDep, background_tasks: BackgroundTasks) -
 #         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.post("/{product_id}/images")
+@router.post("/{product_id}/images", dependencies=[Depends(require_admin)])
 async def upload_product_images(
     db: DbDep,
     srv: ProductDep,

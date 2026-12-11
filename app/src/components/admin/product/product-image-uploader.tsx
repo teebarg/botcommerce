@@ -1,4 +1,5 @@
 import { useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useDropzone, type FileRejection } from "react-dropzone";
 import { ImagePlus } from "lucide-react";
 import { baseURL } from "@/utils/api";
@@ -11,12 +12,8 @@ interface ProductImageUploaderProps {
     maxSizeMb?: number;
 }
 
-export function ProductImageUploader({
-    productId,
-    onComplete,
-    maxFiles = 5,
-    maxSizeMb = 5,
-}: ProductImageUploaderProps) {
+export function ProductImageUploader({ productId, onComplete, maxFiles = 5, maxSizeMb = 5 }: ProductImageUploaderProps) {
+    const queryClient = useQueryClient();
 
     const uploadFiles = useCallback(
         async (files: File[]) => {
@@ -25,18 +22,15 @@ export function ProductImageUploader({
             const formData = new FormData();
             files.forEach((file) => formData.append("files", file));
 
-            const uploadUrl = productId
-                ? `${baseURL}/api/product/${productId}/images`
-                : `${baseURL}/api/gallery/bulk-upload-images`;
+            const uploadUrl = productId ? `${baseURL}/api/product/${productId}/images` : `${baseURL}/api/gallery/bulk-upload-images`;
 
-            const toastId = toast.loading(
-                files.length > 1 ? `Uploading ${files.length} images...` : "Uploading image..."
-            );
+            const toastId = toast.loading(files.length > 1 ? `Uploading ${files.length} images...` : "Uploading image...");
 
             try {
                 const res = await fetch(uploadUrl, {
                     method: "POST",
                     body: formData,
+                    credentials: "include",
                 });
 
                 if (!res.ok) {
@@ -44,10 +38,12 @@ export function ProductImageUploader({
                     throw new Error(body?.detail ?? "Upload failed");
                 }
 
-                toast.success(
-                    files.length > 1 ? "Images uploaded" : "Image uploaded",
-                    { id: toastId }
-                );
+                toast.success(files.length > 1 ? "Images uploaded" : "Image uploaded", { id: toastId });
+                await Promise.all([
+                    queryClient.invalidateQueries({ queryKey: ["gallery"] }),
+                    queryClient.invalidateQueries({ queryKey: ["products"] }),
+                    productId ? queryClient.invalidateQueries({ queryKey: ["product"] }) : undefined,
+                ]);
                 onComplete?.();
             } catch (err) {
                 toast.error("An error occurred", {
@@ -56,7 +52,7 @@ export function ProductImageUploader({
                 });
             }
         },
-        [productId, onComplete]
+        [productId, onComplete, queryClient]
     );
 
     const onDrop = useCallback(
@@ -68,8 +64,8 @@ export function ProductImageUploader({
                     errors[0]?.code === "file-too-large"
                         ? `Too large. Max ${maxSizeMb}MB.`
                         : errors[0]?.code === "file-invalid-type"
-                            ? "Unsupported format. Use JPG, PNG, WEBP, or GIF."
-                            : errors[0]?.message ?? "Rejected";
+                        ? "Unsupported format. Use JPG, PNG, WEBP, or GIF."
+                        : errors[0]?.message ?? "Rejected";
                 toast.error(`${file.name}: ${message}`);
             });
 
@@ -95,16 +91,13 @@ export function ProductImageUploader({
     return (
         <div
             {...getRootProps()}
-            className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center transition-colors ${isDragActive
-                ? "border-foreground bg-card"
-                : "border-border bg-card hover:border-foreground/40"
-                }`}
+            className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed px-4 py-8 text-center transition-colors ${
+                isDragActive ? "border-foreground bg-card" : "border-border bg-card hover:border-foreground/40"
+            }`}
         >
             <ImagePlus className="h-5 w-5 text-muted-foreground" />
             <div className="space-y-0.5">
-                <p className="text-sm text-foreground">
-                    Drop images here, or click to browse
-                </p>
+                <p className="text-sm text-foreground">Drop images here, or click to browse</p>
                 <p className="text-xs text-muted-foreground">
                     JPG, PNG, WEBP, or GIF — up to {maxSizeMb}MB each, {maxFiles} remaining
                 </p>

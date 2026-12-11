@@ -1,6 +1,8 @@
+import asyncio
 from typing import Any
 
 import meilisearch
+from meilisearch.errors import MeilisearchTimeoutError
 
 from app.core.config import settings
 from app.core.logging import get_logger
@@ -25,6 +27,10 @@ REQUIRED_FILTERABLES: list[str] = [
     "in_stock",
     "attribute_facets",
 ]
+# How long a write waits for Meilisearch to finish indexing before we invalidate caches.
+# Invalidating earlier makes clients refetch old documents and cache them again.
+INDEX_WAIT_MS = 15_000
+
 REQUIRED_SORTABLES: list[str] = [
     "id",
     "random_score",
@@ -100,7 +106,8 @@ class MeilisearchEngine:
             }
 
         try:
-            return meili_index.search(query, options)
+            # The meilisearch client is synchronous; run it off the event loop.
+            return await asyncio.to_thread(meili_index.search, query, options)
         except Exception as e:
             logger.error(f"Error during search query: {e}")
             return {"hits": [], "nbHits": 0}
@@ -130,31 +137,47 @@ class MeilisearchEngine:
         if sort:
             search_params["sort"] = sort
 
-        result = self.client.index(self.index_name).search(
+        return await asyncio.to_thread(
+            self.client.index(self.index_name).search,
             query,
             search_params,
         )
 
-        return result
+    async def _wait(self, task_info, action: str) -> None:
+        """Block until Meilisearch has actually applied the task (add/delete is async on its side)."""
+        try:
+            task = await asyncio.to_thread(
+                self.client.wait_for_task, task_info.task_uid, timeout_in_ms=INDEX_WAIT_MS
+            )
+            if getattr(task, "status", None) == "failed":
+                logger.error(f"Meilisearch {action} task {task_info.task_uid} failed: {getattr(task, 'error', None)}")
+        except MeilisearchTimeoutError:
+            logger.warning(f"Meilisearch {action} task {task_info.task_uid} still running after {INDEX_WAIT_MS}ms")
 
     async def index(self, documents: list[dict[str, Any]]) -> None:
-
-        self.client.index(self.index_name).add_documents(
+        if not documents:
+            return
+        task_info = await asyncio.to_thread(
+            self.client.index(self.index_name).add_documents,
             documents,
             primary_key="id",
         )
+        await self._wait(task_info, "index")
 
     async def delete(
         self,
         document_ids: list[str | int],
     ) -> None:
-
-        self.client.index(self.index_name).delete_documents(
+        if not document_ids:
+            return
+        task_info = await asyncio.to_thread(
+            self.client.index(self.index_name).delete_documents,
             document_ids,
         )
+        await self._wait(task_info, "delete")
 
     async def clear(
         self,
     ) -> None:
-
-        self.client.index(self.index_name).delete_all_documents()
+        task_info = await asyncio.to_thread(self.client.index(self.index_name).delete_all_documents)
+        await self._wait(task_info, "clear")

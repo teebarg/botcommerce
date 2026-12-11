@@ -23,6 +23,11 @@ L1_INVALIDATE_CHANNEL = "cache:invalidate"
 # listener forwards it to its own websocket clients, so realtime invalidation reaches
 # every connected user no matter which worker handled the write.
 WS_INVALIDATE_CHANNEL = "ws:invalidate"
+# Carries any other websocket message (bulk_action progress, image_upload, ...). Same idea:
+# publish once, every worker forwards it to the sockets it holds. Never call
+# manager.broadcast_to_all directly from request/task code — it only reaches the sockets
+# connected to the current worker process.
+WS_BROADCAST_CHANNEL = "ws:broadcast"
 
 # Redis keys that live in the same DB but are NOT cache entries. clear_cache() must
 # never delete these (sessions, rate-limit counters, analytics, chat mappings, and the
@@ -42,6 +47,21 @@ _background_tasks: set[asyncio.Task] = set()
 # One in-flight computation per cache key (per process) so a cold key isn't recomputed
 # by every concurrent request.
 _key_locks: "weakref.WeakValueDictionary[str, asyncio.Lock]" = weakref.WeakValueDictionary()
+
+async def publish_ws(redis: Redis, data: dict, message_type: str) -> None:
+    """Send a websocket message to every connected client on every worker."""
+    try:
+        await redis.publish(WS_BROADCAST_CHANNEL, json.dumps({"type": message_type, "data": data}, default=str))
+    except Exception as e:
+        logger.error(f"[WS] Broadcast publish failed for '{message_type}': {e}", exc_info=True)
+
+
+def _fan_out(data: dict, message_type: str) -> None:
+    # Fan out in the background so a slow client can never delay the listener.
+    task = asyncio.create_task(manager.broadcast_to_all(data=data, message_type=message_type))
+    _background_tasks.add(task)
+    task.add_done_callback(_background_tasks.discard)
+
 
 class EnhancedJSONEncoder(json.JSONEncoder):
     def default(self, o):
@@ -101,7 +121,7 @@ async def run_l1_invalidation_listener(redis: Redis, l1: L1Cache) -> None:
     sibling worker's local cache in sync with it. Must be started in
     every worker, not just one."""
     pubsub = redis.pubsub()
-    await pubsub.subscribe(L1_INVALIDATE_CHANNEL, WS_INVALIDATE_CHANNEL)
+    await pubsub.subscribe(L1_INVALIDATE_CHANNEL, WS_INVALIDATE_CHANNEL, WS_BROADCAST_CHANNEL)
     try:
         async for message in pubsub.listen():
             if message["type"] != "message":
@@ -112,12 +132,9 @@ async def run_l1_invalidation_listener(redis: Redis, l1: L1Cache) -> None:
                     channel = channel.decode()
                 payload = json.loads(message["data"])
                 if channel == WS_INVALIDATE_CHANNEL:
-                    # Fan out in the background so a slow client can never delay L1 eviction.
-                    task = asyncio.create_task(
-                        manager.broadcast_to_all(data={"keys": payload}, message_type="invalidate")
-                    )
-                    _background_tasks.add(task)
-                    task.add_done_callback(_background_tasks.discard)
+                    _fan_out({"keys": payload}, "invalidate")
+                elif channel == WS_BROADCAST_CHANNEL:
+                    _fan_out(payload.get("data") or {}, payload.get("type", "broadcast"))
                 elif payload == "__ALL__":
                     l1.clear()
                 else:
@@ -125,7 +142,7 @@ async def run_l1_invalidation_listener(redis: Redis, l1: L1Cache) -> None:
             except Exception as e:
                 logger.error(f"[L1Cache] Bad invalidation message: {e}", exc_info=True)
     finally:
-        await pubsub.unsubscribe(L1_INVALIDATE_CHANNEL, WS_INVALIDATE_CHANNEL)
+        await pubsub.unsubscribe(L1_INVALIDATE_CHANNEL, WS_INVALIDATE_CHANNEL, WS_BROADCAST_CHANNEL)
         await pubsub.aclose()
 
 

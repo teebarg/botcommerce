@@ -68,7 +68,7 @@ async def bulk_save_image_urls(
     return await srv.bulk_save_urls(payload)
 
 
-@router.post("/bulk-upload-images")
+@router.post("/bulk-upload-images", dependencies=[Depends(require_admin)])
 async def upload_gallery_images(
     db: DbDep,
     srv: GalleryDep,
@@ -171,7 +171,7 @@ async def bulk_delete_gallery_images(
         remove_storage_fn=storage_srv.remove_images,
         delete_index_fn=product_srv.delete_product_index
     )
-    await srv.ws_manager.broadcast_to_all({"status": "processing"}, "bulk_action")
+    await srv.notify({"status": "processing"})
     return {"success": True, "message": f"Deleting {len(images)} images..."}
 
 
@@ -184,7 +184,7 @@ async def create_image_metadata(
     background_tasks: BackgroundTasks,
 ):
     product_id = await srv.create_metadata(image_id, payload)
-    background_tasks.add_task(product_srv.index_product, id=product_id)
+    background_tasks.add_task(product_srv.index_product, product_id=product_id)
     return {"success": True}
 
 
@@ -222,9 +222,7 @@ async def bulk_update_products(
     if not images:
         raise HTTPException(status_code=404, detail="No images found")
 
-    await srv.ws_manager.broadcast_to_all(
-        data={"status": "processing", "total": len(images)}, message_type="bulk_action"
-    )
+    await srv.notify({"status": "processing", "total": len(images)})
 
     background_tasks.add_task(
         srv.handle_bulk_update_images,
