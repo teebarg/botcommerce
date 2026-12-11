@@ -687,6 +687,17 @@ class ProductService:
 
         return product_dict
 
+    async def invalidate(self, id: int) -> None:
+        """Refresh a product's search document and invalidate its cached views.
+
+        Variant updates affect product detail data, listing availability, and
+        filter facets, so invalidation must also reindex the product.
+        """
+        await self.index_products([id])
+        # Product detail responses are tagged by numeric product ID. The
+        # index_products call already invalidates listing/gallery and slug tags.
+        await self.cache_srv.invalidate(f"product:{id}", tags=[f"product:{id}"])
+
     async def delete_product_index(self, product_ids: List[int]) -> None:
         try:
             if len(product_ids) == 0:

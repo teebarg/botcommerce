@@ -132,3 +132,26 @@ def test_available_filter_facets_sort_mixed_numeric_and_text_values():
 
     assert sections["Width"] == ["2", "10", "One size"]
     assert sections["Size"] == ["M", "2", "10", "One size"]
+
+
+@pytest.mark.asyncio
+async def test_invalidate_reindexes_product_and_clears_id_cache():
+    service = ProductService.__new__(ProductService)
+    calls = []
+
+    async def index_products(product_ids):
+        calls.append(("index", product_ids))
+
+    class Cache:
+        async def invalidate(self, *keys, tags=None):
+            calls.append(("cache", keys, tags))
+
+    service.index_products = index_products
+    service.cache_srv = Cache()
+
+    await service.invalidate(id=42)
+
+    assert calls == [
+        ("index", [42]),
+        ("cache", ("product:42",), ["product:42"]),
+    ]
