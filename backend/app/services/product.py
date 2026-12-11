@@ -7,9 +7,6 @@ from collections import Counter
 from collections.abc import AsyncIterator, Sequence
 from typing import Any, Dict, List
 
-from fastapi import HTTPException, Request
-from prisma.enums import PaymentStatus
-
 from app.core.config import settings
 from app.core.logging import get_logger
 from app.core.search.meilisearch import MeilisearchEngine
@@ -17,7 +14,9 @@ from app.core.variants import live_variants
 from app.models.product import Product
 from app.services.cache import CacheService, cacheable
 from app.services.cdn import CdnService
+from fastapi import HTTPException, Request
 from prisma import Prisma
+from prisma.enums import PaymentStatus
 
 logger = get_logger(__name__)
 
@@ -407,20 +406,23 @@ class ProductService:
 
             size_order = {value: index for index, value in enumerate(("xxs", "xs", "s", "m", "l", "xl", "xxl", "xxxl", "xxxxl"))}
 
-            def sort_values(item: dict[str, Any], section_name: str) -> tuple[Any, ...]:
+            def sort_values(item: dict[str, Any], section_name: str) -> tuple[int, float, str]:
+                """Return consistently typed keys so mixed facet values sort safely."""
                 value = str(item["value"]).strip()
-                if _normalise_attribute_name(section_name) in {"size"}:
-                    key = value.casefold()
+                key = value.casefold()
+
+                if _normalise_attribute_name(section_name) == "size":
                     if key in size_order:
-                        return (0, size_order[key], key)
+                        return (0, float(size_order[key]), key)
                     try:
                         return (1, float(value), key)
                     except ValueError:
-                        pass
+                        return (2, 0.0, key)
+
                 try:
-                    return (0, float(value), value.casefold())
+                    return (0, float(value), key)
                 except ValueError:
-                    return (1, value.casefold())
+                    return (1, 0.0, key)
 
             available_filters = sorted(grouped.values(), key=lambda section: section["name"].casefold())
             for section in available_filters:
