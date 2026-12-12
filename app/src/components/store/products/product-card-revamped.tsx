@@ -3,12 +3,13 @@ import type { ProductSearch } from "@/schemas/product";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/utils/cn";
 import { Badge } from "@/components/ui/badge";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { AddToCartButton } from "./AddToCartButton";
-import { defaultVariant, getPriceInfo, productOptions } from "@/lib/variant";
+import { defaultVariant, getPriceInfo } from "@/lib/variant";
 import { WishlistButton } from "./WishlistButton";
 import { PriceLabel } from "../price-label";
 import { useProductAttributes } from "@/hooks/useProductAttributes";
+import LazyImage from "@/components/LazyImage";
 
 interface ProductCardProps {
     product: ProductSearch;
@@ -16,28 +17,14 @@ interface ProductCardProps {
     onClick?: () => void;
 }
 
-type FitMode = "cover" | "contain";
-
 const ProductCard: React.FC<ProductCardProps> = ({ product, className, onClick }) => {
     const { attributes } = useProductAttributes(product?.variants);
-    const [fitMode, setFitMode] = useState<FitMode>("cover");
-    const [mediaLoaded, setMediaLoaded] = useState<boolean>(false);
     const priceInfo = useMemo(() => getPriceInfo(product), [product]);
     const { hasDiscount, discountLabel } = priceInfo;
     const outOfStock = !product.in_stock;
     const showDiscountBadge = !outOfStock && hasDiscount;
 
-    const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
-        const { naturalWidth, naturalHeight } = e.currentTarget;
-        if (naturalWidth && naturalHeight) {
-            const isLandscape = naturalWidth > naturalHeight;
-            setFitMode(isLandscape ? "contain" : "cover");
-        }
-        setMediaLoaded(true);
-    };
-
     const variant = useMemo(() => defaultVariant(product), [product]);
-    const hasChoices = productOptions(product).length > 0 && (product.variants?.length ?? 0) > 1;
 
     return (
         <Link
@@ -56,20 +43,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, className, onClick }
                     }}
                     className="relative w-full h-full overflow-hidden bg-muted"
                 >
-                    {!mediaLoaded && <img src="/placeholder.jpg" alt="placeholder" className="absolute inset-0 w-full h-full object-cover" />}
-                    <img
-                        alt={product?.name || ""}
-                        src={product?.image}
-                        onLoad={handleImageLoad}
-                        loading="lazy"
-                        decoding="async"
-                        className={cn(
-                            "w-full h-full transition-opacity duration-500",
-                            fitMode === "cover" ? "object-cover" : "object-contain",
-                            mediaLoaded ? "opacity-100" : "opacity-0",
-                            outOfStock ? "cursor-pointer" : "cursor-zoom-in"
-                        )}
-                    />
+                    <LazyImage src={product.image} alt={product.name} aspect="4/5.6" priority={false} />
                 </div>
 
                 {showDiscountBadge && (
@@ -107,14 +81,14 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, className, onClick }
                     )}
                 >
                     <div className="sr-only">{product.name}</div>
-                    {!hasChoices && (
-                        <div className="flex flex-wrap gap-1">
-                            {attributes.slice(0, 3).map((attr: string, i: number) => (
-                                <span key={i} className="text-[9px] font-medium text-white/90 bg-white/15 px-1.5 py-0.5 rounded-xs">
+                    {attributes.length > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                            {attributes.slice(0, 3).map((attr: string, index: number) => (
+                                <span key={index} className="rounded-xs bg-black/40 px-1.5 py-0.5 text-[9px] font-medium text-white">
                                     {attr}
                                 </span>
                             ))}
-                            {attributes.length > 3 && <span className="text-[9px] font-medium text-white/70 px-1">+{attributes.length - 3}</span>}
+                            {attributes.length > 3 && <span className="px-1 text-[9px] font-medium text-white/70">+{attributes.length - 3}</span>}
                         </div>
                     )}
                     <div className="flex items-start gap-1.5">

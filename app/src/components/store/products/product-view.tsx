@@ -1,5 +1,5 @@
 import type React from "react";
-import { useState, useMemo } from "react";
+import { useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { toast } from "sonner";
 import type { Product, ProductImage, ProductVariant } from "@/schemas";
@@ -21,16 +21,26 @@ interface Props {
 
 const ProductView: React.FC<Props> = ({ product }) => {
     const confirmState = useOverlayTriggerState({});
-    const [imageLoaded, setImageLoaded] = useState<boolean>(false);
-    const [currentImageIndex, setCurrentImageIndex] = useState<number>(0);
+    const [currentImageIndex, setCurrentImageIndex] = useState(0);
+    const [imageLoaded, setImageLoaded] = useState(false);
+    const [imageError, setImageError] = useState(false);
+
+    const images = product.images ?? [];
+    const currentImage = images[currentImageIndex]?.image;
     const outOfStock = !product.in_stock;
-    const images = useMemo(() => product.images, [product]);
 
     const { isAdmin } = useRouteContext({ strict: false });
     const updateVariant = useUpdateVariant(false);
 
+    const changeImage = (index: number) => {
+        setImageLoaded(false);
+        setImageError(false);
+        setCurrentImageIndex(index);
+    };
+
     const handleMarkVariantOutOfStock = async (variant: ProductVariant) => {
         if (!variant?.id) return;
+
         const previousInventory = typeof variant.inventory === "number" ? variant.inventory : 0;
 
         updateVariant
@@ -40,7 +50,10 @@ const ProductView: React.FC<Props> = ({ product }) => {
                     action: {
                         label: "Undo",
                         onClick: async () => {
-                            await updateVariant.mutateAsync({ id: variant.id, inventory: previousInventory });
+                            await updateVariant.mutateAsync({
+                                id: variant.id,
+                                inventory: previousInventory,
+                            });
                         },
                     },
                     duration: 10000,
@@ -54,23 +67,33 @@ const ProductView: React.FC<Props> = ({ product }) => {
     return (
         <div className="max-w-6xl mx-auto w-full md:py-8 md:px-4 md:grid md:grid-cols-2 md:gap-12 md:items-start">
             <div>
-                <div className="relative aspect-square md:aspect-gallery md:rounded-xl md:overflow-hidden md:sticky md:top-16 max-h-[50rem]">
-                    {!imageLoaded && <img src="/placeholder.jpg" alt="placeholder" className="absolute inset-0 w-full h-full object-cover" />}
-                    <img
-                        key={currentImageIndex}
-                        src={product.images?.[currentImageIndex]?.image || "/placeholder.jpg"}
-                        alt={product.name}
-                        data-loaded={imageLoaded}
-                        decoding="async"
-                        loading="lazy"
-                        onLoad={() => setImageLoaded(true)}
-                        className={`w-full h-full object-cover transition-opacity duration-300 opacity-0 data-[loaded=true]:opacity-100 ${
-                            outOfStock ? "opacity-60 grayscale" : ""
-                        }`}
-                    />
+                <div className="relative aspect-square md:aspect-gallery md:rounded-xl md:overflow-hidden md:sticky md:top-16 max-h-[50rem] bg-muted">
+                    {!imageLoaded && <img src="/placeholder.jpg" alt="" aria-hidden="true" className="absolute inset-0 w-full h-full object-cover" />}
+
+                    {currentImage && !imageError && (
+                        <img
+                            key={currentImage}
+                            src={currentImage}
+                            alt={product.name}
+                            decoding="async"
+                            loading="eager"
+                            fetchPriority="high"
+                            onLoad={() => setImageLoaded(true)}
+                            onError={() => {
+                                setImageError(true);
+                                setImageLoaded(true);
+                            }}
+                            className={cn(
+                                "absolute inset-0 w-full h-full object-cover transition-opacity duration-300",
+                                imageLoaded ? "opacity-100" : "opacity-0",
+                                outOfStock && "opacity-60 grayscale"
+                            )}
+                        />
+                    )}
+
                     {product.in_stock && <WishlistButton productId={product.id} className="absolute right-3 top-3" />}
 
-                    {product?.is_new && (
+                    {product.is_new && (
                         <span className="absolute top-4 left-4 md:top-6 md:left-6 px-3 py-1 bg-foreground text-background text-xs font-semibold rounded-full">
                             New
                         </span>
@@ -79,13 +102,18 @@ const ProductView: React.FC<Props> = ({ product }) => {
                     {images.length > 1 && (
                         <>
                             <button
-                                onClick={() => setCurrentImageIndex((prev) => (prev - 1 + product.images.length) % product.images.length)}
+                                type="button"
+                                onClick={() => changeImage((currentImageIndex - 1 + images.length) % images.length)}
+                                aria-label="Previous image"
                                 className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-background/90 border border-border flex items-center justify-center hover:bg-background transition-colors"
                             >
                                 <ChevronLeft className="w-4 h-4" />
                             </button>
+
                             <button
-                                onClick={() => setCurrentImageIndex((prev) => (prev + 1) % product.images.length)}
+                                type="button"
+                                onClick={() => changeImage((currentImageIndex + 1) % images.length)}
+                                aria-label="Next image"
                                 className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-background/90 border border-border flex items-center justify-center hover:bg-background transition-colors"
                             >
                                 <ChevronRight className="w-4 h-4" />
@@ -93,36 +121,38 @@ const ProductView: React.FC<Props> = ({ product }) => {
                         </>
                     )}
                 </div>
-                {images.length > 1 ? (
+
+                {images.length > 1 && (
                     <div className="mt-1 flex gap-1.5 overflow-x-auto">
                         {images.map((image: ProductImage, index: number) => (
                             <button
                                 key={index}
                                 type="button"
-                                onClick={() => setCurrentImageIndex(index)}
+                                onClick={() => changeImage(index)}
                                 aria-label={`View image ${index + 1}`}
+                                aria-pressed={index === currentImageIndex}
                                 className={cn("shrink-0 border", index === currentImageIndex ? "border-foreground" : "border-border")}
                             >
                                 <ProductImageComponent src={image.image} alt="" className="h-20 w-16 md:h-36 md:w-28" />
                             </button>
                         ))}
                     </div>
-                ) : null}
+                )}
             </div>
 
             <div className="py-6 px-4 md:px-0 space-y-5">
                 <div>
                     <div className="flex items-center justify-between gap-2">
                         <h1 className="text-lg font-display font-semibold text-foreground">{product.name}</h1>
+
                         <div className="shrink-0">
                             <ShareButton text="Check out this product!" />
                         </div>
                     </div>
-
                 </div>
 
                 <ClientOnly>
-                    {isAdmin && product?.in_stock ? (
+                    {isAdmin && product.in_stock ? (
                         <div className="rounded-xl border border-border overflow-hidden">
                             {product.variants?.map((v) => (
                                 <div

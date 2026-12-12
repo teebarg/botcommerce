@@ -141,7 +141,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product, className, onClick, 
             <div className={cn("pointer-events-none absolute inset-x-0 bottom-0 z-10 px-2 pb-2 pt-10 bg-gradient-to-t from-black/85 via-black/45 to-transparent", outOfStock && "from-black/50")}>
                 {product.is_new && <Badge variant="success" className="mt-1 w-fit uppercase tracking-wider" type="sm">New</Badge>}
                 <div className="mt-1 flex flex-wrap gap-1">
-                    {attributes.slice(0, 3).map((attr: string, index: number) => <span key={index} className="rounded-xs bg-white/15 px-1.5 py-0.5 text-[9px] font-medium text-white/90">{attr}</span>)}
+                    {attributes.slice(0, 3).map((attr: string, index: number) => <span key={index} className="rounded-xs bg-black/40 px-1.5 py-0.5 text-[9px] font-medium text-white">{attr}</span>)}
                     {attributes.length > 3 && <span className="px-1 text-[9px] font-medium text-white/70">+{attributes.length - 3}</span>}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
