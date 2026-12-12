@@ -18,21 +18,22 @@ async def user_register(ctx, user_id: int):
     notification_srv = ctx["notification_srv"]
     async with session_factory() as session:
         user_repo = UserRepository(session)
-        user = await user_repo.get(id=user_id)
+        user = await user_repo.get_by_id(id=user_id)
 
         if not user:
             logger.error("User not found: %s", user_id)
             raise Exception("User not found")
 
         if user.referral_code:
-            logger.debug("User %s already has referral code, skipping welcome pipeline", id)
+            logger.debug("User %s already has referral code, skipping welcome pipeline", user_id)
             return {
                 "status": "already_processed",
                 "referral_code": user.referral_code,
             }
 
         try:
-            code: str = f"{user.first_name[:4]}{uuid.uuid4().hex[:4]}".upper()
+            name_prefix = (user.first_name or "USER")[:4]
+            code: str = f"{name_prefix}{uuid.uuid4().hex[:4]}".upper()
             coupon_repo = CouponRepository(session)
             coupon = await coupon_repo.create(
                 data={
@@ -47,7 +48,7 @@ async def user_register(ctx, user_id: int):
                 }
             )
 
-            await user_repo.update(id=id, data={"referral_code": code})
+            await user_repo.update(id=user_id, data={"referral_code": code})
             await session.commit()
         except Exception:
             await session.rollback()
