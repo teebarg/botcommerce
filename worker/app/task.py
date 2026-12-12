@@ -36,41 +36,12 @@ async def shutdown(ctx):
     logger.debug("🛑 Disconnecting Worker Database Pool...")
     await db.disconnect()
 
-async def on_job_success(ctx):
-    """
-    Fires on after_job_end. Accepts ONLY 'ctx' as an argument.
-    """
-    job_id = ctx.get('job_id')
-    job_result = ctx.get('job_result')
-    duration = job_result.execution_duration if job_result else 0.0
-
-    logger.info(
-        f"✅ *Job Completed Successfully*\n"
-        f"• *ID*: `{job_id}`\n"
-        f"• *Duration*: `{duration:.2f}s`"
-    )
-
-async def on_job_failure(ctx):
-    """
-    Fires on on_job_error. Accepts ONLY 'ctx' as an argument.
-    """
-    job_id = ctx.get('job_id')
-    exception = ctx.get('job_error', 'Unknown Error')
-
-    logger.error(
-        f"🚨 *Job Permanently Failed*\n"
-        f"• *ID*: `{job_id}`\n"
-        f"• *Error Reason*: `{str(exception)}`"
-    )
-
 class WorkerSettings:
     functions = [*all_ecommerce_tasks]
 
     on_startup = startup
     on_shutdown = shutdown
 
-    after_job_end = on_job_success
-    on_job_error = on_job_failure
 
     poll_delay = 5
 

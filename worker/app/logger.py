@@ -64,29 +64,54 @@ class AsyncSlackHandler(logging.Handler):
         }
 
         try:
-            await self.client.post(self.webhook_url, json=payload)
+            response = await self.client.post(self.webhook_url, json=payload)
+            response.raise_for_status()
         except Exception:
-            pass
+            # Report delivery failures to stderr without recursively logging to Slack.
+            self.handleError(record)
 
 def setup_worker_logging():
-    """Initializes unified project streams"""
+    """Configure application and ARQ logs, keeping job failures visible in Slack."""
     logger = logging.getLogger("worker_logger")
     logger.setLevel(logging.INFO)
     logger.propagate = False
 
-    # Prevent duplicating handlers when watchfiles reloads code blocks
-    if not logger.handlers:
+    # Prevent duplicate handlers when the worker module is reloaded.
+    if not any(
+        isinstance(handler, logging.StreamHandler)
+        and not isinstance(handler, AsyncSlackHandler)
+        for handler in logger.handlers
+    ):
         stream_formatter = logging.Formatter("[%(levelname)s] %(asctime)s - %(message)s")
         console_handler = logging.StreamHandler()
         console_handler.setFormatter(stream_formatter)
         logger.addHandler(console_handler)
 
-        if settings.SLACK_WEBHOOK_URL:
+    if settings.SLACK_WEBHOOK_URL:
+        slack_handler = next(
+            (
+                handler for handler in logger.handlers
+                if isinstance(handler, AsyncSlackHandler)
+                and handler.webhook_url == settings.SLACK_WEBHOOK_URL
+            ),
+            None,
+        )
+        if slack_handler is None:
             slack_formatter = logging.Formatter("%(message)s")
             slack_handler = AsyncSlackHandler(settings.SLACK_WEBHOOK_URL)
-            slack_handler.setLevel(logging.WARNING)  # Send only warnings/errors live
+            slack_handler.setLevel(logging.ERROR)
             slack_handler.setFormatter(slack_formatter)
             logger.addHandler(slack_handler)
+
+        # ARQ logs uncaught task exceptions with the `arq.worker` logger,
+        # not `worker_logger`. Attach the same Slack handler to that logger.
+        arq_logger = logging.getLogger("arq.worker")
+        if not any(
+            isinstance(handler, AsyncSlackHandler)
+            and handler.webhook_url == settings.SLACK_WEBHOOK_URL
+            for handler in arq_logger.handlers
+        ):
+            arq_logger.addHandler(slack_handler)
 
     return logger
 
