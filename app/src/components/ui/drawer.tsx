@@ -3,10 +3,12 @@
 import * as React from "react";
 import { Drawer as DrawerPrimitive } from "vaul";
 
+import { useKeyboardInset } from "@/hooks/useKeyboardInset";
 import { cn } from "@/utils/cn";
 
 const Drawer = ({ shouldScaleBackground = true, ...props }: React.ComponentProps<typeof DrawerPrimitive.Root>) => (
-    <DrawerPrimitive.Root shouldScaleBackground={shouldScaleBackground} {...props} />
+    // vaul's own keyboard handling leaves stale inline heights behind; DrawerContent handles it instead.
+    <DrawerPrimitive.Root shouldScaleBackground={shouldScaleBackground} repositionInputs={false} {...props} />
 );
 Drawer.displayName = "Drawer";
 
@@ -25,18 +27,37 @@ DrawerOverlay.displayName = DrawerPrimitive.Overlay.displayName;
 const DrawerContent = React.forwardRef<
     React.ElementRef<typeof DrawerPrimitive.Content>,
     React.ComponentPropsWithoutRef<typeof DrawerPrimitive.Content>
->(({ className, children, ...props }, ref) => (
-    <DrawerPortal>
-        <DrawerOverlay />
-        <DrawerPrimitive.Content
-            ref={ref}
-            className={cn("fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col rounded-t-[10px] border bg-background", className)}
-            {...props}
-        >
-            {children}
-        </DrawerPrimitive.Content>
-    </DrawerPortal>
-));
+>(({ className, children, style, ...props }, ref) => {
+    const [node, setNode] = React.useState<HTMLDivElement | null>(null);
+    const keyboardInset = useKeyboardInset(node);
+
+    const setRefs = React.useCallback(
+        (element: HTMLDivElement | null) => {
+            setNode(element);
+            if (typeof ref === "function") ref(element);
+            else if (ref) ref.current = element;
+        },
+        [ref]
+    );
+
+    return (
+        <DrawerPortal>
+            <DrawerOverlay />
+            <DrawerPrimitive.Content
+                ref={setRefs}
+                className={cn("fixed inset-x-0 bottom-0 z-50 mt-24 flex h-auto flex-col rounded-t-[10px] border bg-background", className)}
+                style={
+                    keyboardInset
+                        ? { ...style, bottom: keyboardInset, maxHeight: `calc(100% - ${keyboardInset}px - 1rem)`, overflowY: "auto" }
+                        : style
+                }
+                {...props}
+            >
+                {children}
+            </DrawerPrimitive.Content>
+        </DrawerPortal>
+    );
+});
 DrawerContent.displayName = "DrawerContent";
 
 const DrawerHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
@@ -62,4 +83,4 @@ const DrawerDescription = React.forwardRef<
 >(({ className, ...props }, ref) => <DrawerPrimitive.Description ref={ref} className={cn("text-sm text-muted-foreground", className)} {...props} />);
 DrawerDescription.displayName = DrawerPrimitive.Description.displayName;
 
-export { Drawer, DrawerPortal, DrawerOverlay, DrawerTrigger, DrawerClose, DrawerContent, DrawerHeader, DrawerFooter, DrawerTitle, DrawerDescription };
+export { Drawer, DrawerClose, DrawerContent, DrawerDescription, DrawerFooter, DrawerHeader, DrawerOverlay, DrawerPortal, DrawerTitle, DrawerTrigger };
