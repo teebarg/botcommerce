@@ -302,6 +302,12 @@
         scrollbar-width: none;
     }
 
+    html,
+    body {
+        overflow-x: clip;
+        overscroll-behavior-x: none;
+    }
+
     body {
         @apply bg-background text-foreground font-sans antialiased;
     }
@@ -383,5 +389,22 @@
     .animate-quick-order-exit,
     .animate-quick-order-item {
         animation: none;
+    }
+}
+
+/* @media (hover: none) and (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+    textarea,
+    select {
+        font-size: 16px !important;
+    }
+} */
+
+@media (pointer: coarse) {
+    input,
+    textarea,
+    select,
+    [contenteditable="true"] {
+        font-size: 16px;
     }
 }
