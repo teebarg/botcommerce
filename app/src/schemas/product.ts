@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-import { ProductStatusSchema } from "./enums";
 import { CursorSchema } from "./common";
+import { ProductStatusSchema } from "./enums";
 import { booleanParam } from "./search-schemas";
 
 export const CategorySchema = z.object({
@@ -165,6 +165,8 @@ export const GalleryQuerySchema = z.object({
     name: z.string().optional(),
     start_date: z.string().optional(),
     end_date: z.string().optional(),
+    min_price: z.coerce.number().positive().optional().catch(undefined),
+    max_price: z.coerce.number().positive().optional().catch(undefined),
 });
 
 export type FeedQuery = z.infer<typeof FeedQuerySchema>;
