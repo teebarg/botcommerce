@@ -1,20 +1,20 @@
 "use client";
 
+import SheetDrawer from "@/components/sheet-drawer";
+import { Button } from "@/components/ui/button";
+import { DateRangePicker } from "@/components/ui/date-range-picker";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Separator } from "@/components/ui/separator";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useCategories } from "@/hooks/useCategories";
+import { useUpdateQuery } from "@/hooks/useUpdateQuery";
+import { Category } from "@/schemas";
 import { useLocation, useSearch } from "@tanstack/react-router";
 import { SlidersHorizontal, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Separator } from "@/components/ui/separator";
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
-import { useUpdateQuery } from "@/hooks/useUpdateQuery";
-import { useCategories } from "@/hooks/useCategories";
-import { Category } from "@/schemas";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Input } from "@/components/ui/input";
-import { DateRangePicker } from "@/components/ui/date-range-picker";
 import { useOverlayTriggerState } from "react-stately";
-import SheetDrawer from "@/components/sheet-drawer";
 
 type Filters = {
     sort: "newest" | "oldest";
@@ -24,6 +24,8 @@ type Filters = {
     name: string;
     start_date: string;
     end_date: string;
+    min_price: string;
+    max_price: string;
 };
 
 const DEFAULTS: Filters = {
@@ -34,6 +36,8 @@ const DEFAULTS: Filters = {
     name: "",
     start_date: "",
     end_date: "",
+    min_price: "",
+    max_price: "",
 };
 
 function parseFilters(search: Record<string, unknown>): Filters {
@@ -45,6 +49,8 @@ function parseFilters(search: Record<string, unknown>): Filters {
         name: typeof search.name === "string" ? search.name : "",
         start_date: typeof search.start_date === "string" ? search.start_date : "",
         end_date: typeof search.end_date === "string" ? search.end_date : "",
+        min_price: String(search.min_price ?? ""),
+        max_price: String(search.max_price ?? ""),
     };
 }
 
@@ -56,6 +62,7 @@ function countActiveFilters(filters: Filters): number {
     if (filters.category_slug !== DEFAULTS.category_slug) count++;
     if (filters.name !== DEFAULTS.name) count++;
     if (filters.start_date) count++;
+    if (filters.min_price || filters.max_price) count++;
     return count;
 }
 
@@ -82,9 +89,24 @@ export function GalleryFilters() {
 
     useEffect(() => {
         setDraft(parseFilters(search));
-    }, [search.sort, search.active, search.inventory, search.category_slug, search.name, search.start_date, search.end_date]);
+    }, [
+        search.sort,
+        search.active,
+        search.inventory,
+        search.category_slug,
+        search.name,
+        search.start_date,
+        search.end_date,
+        search.min_price,
+        search.max_price,
+    ]);
 
     function handleApply() {
+        // Put a reversed range the right way round.
+        let { min_price, max_price } = draft;
+        if (Number(min_price) && Number(max_price) && Number(min_price) > Number(max_price)) {
+            [min_price, max_price] = [max_price, min_price];
+        }
         updateQuery([
             { key: "sort", value: draft.sort === DEFAULTS.sort ? "" : draft.sort },
             { key: "active", value: draft.active === DEFAULTS.active ? "" : draft.active },
@@ -93,8 +115,10 @@ export function GalleryFilters() {
             { key: "name", value: draft.name },
             { key: "start_date", value: draft.start_date },
             { key: "end_date", value: draft.end_date },
+            { key: "min_price", value: Number(min_price) || "" },
+            { key: "max_price", value: Number(max_price) || "" },
         ]);
-        state.close()
+        state.close();
     }
 
     function handleReset() {
@@ -107,8 +131,10 @@ export function GalleryFilters() {
             { key: "name", value: "" },
             { key: "start_date", value: "" },
             { key: "end_date", value: "" },
+            { key: "min_price", value: "" },
+            { key: "max_price", value: "" },
         ]);
-        state.close()
+        state.close();
     }
 
     const applied = parseFilters(search);
@@ -120,7 +146,9 @@ export function GalleryFilters() {
         draft.category_slug !== applied.category_slug ||
         draft.name !== applied.name ||
         draft.start_date !== applied.start_date ||
-        draft.end_date !== applied.end_date;
+        draft.end_date !== applied.end_date ||
+        draft.min_price !== applied.min_price ||
+        draft.max_price !== applied.max_price;
 
     if (!show) return null;
 
@@ -159,9 +187,7 @@ export function GalleryFilters() {
                 <Separator />
                 <div className="space-y-5 p-5">
                     <div className="space-y-2">
-                        <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                            Product name
-                        </Label>
+                        <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Product name</Label>
                         <Input
                             placeholder="Search by name..."
                             value={draft.name}
@@ -171,26 +197,22 @@ export function GalleryFilters() {
                     </div>
 
                     <div className="space-y-2">
-                        <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                            Categories
-                        </Label>
+                        <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Categories</Label>
                         <Select
                             value={draft.category_slug == "" ? "_all_" : draft.category_slug}
-                            onValueChange={(value) => (
+                            onValueChange={(value) =>
                                 setDraft((d) => ({
                                     ...d,
                                     category_slug: d.category_slug === value ? "" : value,
                                 }))
-                            )}
+                            }
                         >
                             <SelectTrigger>
                                 <SelectValue placeholder="All Categories" />
                             </SelectTrigger>
                             <SelectContent>
                                 <SelectGroup>
-                                    <SelectItem value="_all_">
-                                        All categories
-                                    </SelectItem>
+                                    <SelectItem value="_all_">All categories</SelectItem>
                                     {categories.map((item: Category) => (
                                         <SelectItem key={item.slug} value={item.slug}>
                                             {item.name}
@@ -210,9 +232,32 @@ export function GalleryFilters() {
                         )}
                     </div>
                     <div className="space-y-2">
-                        <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-                            Upload date
-                        </Label>
+                        <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Price (₦)</Label>
+                        <div className="grid grid-cols-2 gap-2">
+                            {(
+                                [
+                                    ["min_price", "Min"],
+                                    ["max_price", "Max"],
+                                ] as const
+                            ).map(([key, label]) => (
+                                <Input
+                                    key={key}
+                                    inputMode="numeric"
+                                    placeholder={label}
+                                    aria-label={`${label} price`}
+                                    value={draft[key]}
+                                    onChange={(e) => {
+                                        const value = e.target.value.replace(/\D/g, "");
+                                        setDraft((d) => ({ ...d, [key]: value }));
+                                    }}
+                                    className="h-10 text-sm"
+                                />
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="space-y-2">
+                        <Label className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Upload date</Label>
                         <div className="grid grid-cols-4 gap-1">
                             {[
                                 { days: 0, label: "Today" },
@@ -237,9 +282,9 @@ export function GalleryFilters() {
                             value={
                                 draft.start_date
                                     ? {
-                                        from: new Date(draft.start_date),
-                                        to: draft.end_date ? new Date(draft.end_date) : undefined,
-                                    }
+                                          from: new Date(draft.start_date),
+                                          to: draft.end_date ? new Date(draft.end_date) : undefined,
+                                      }
                                     : undefined
                             }
                             onChange={(range) => {
@@ -270,8 +315,14 @@ export function GalleryFilters() {
                             onValueChange={(val) => val && setDraft((d) => ({ ...d, sort: val as Filters["sort"] }))}
                             className="grid grid-cols-2 gap-1.5"
                         >
-                            {[{ value: "newest", label: "Newest" }, { value: "oldest", label: "Oldest" }].map(({ value, label }) => (
-                                <ToggleGroupItem value={value} className="h-8 text-xs bg-secondary data-[state=on]:bg-foreground data-[state=on]:text-background">
+                            {[
+                                { value: "newest", label: "Newest" },
+                                { value: "oldest", label: "Oldest" },
+                            ].map(({ value, label }) => (
+                                <ToggleGroupItem
+                                    value={value}
+                                    className="h-8 text-xs bg-secondary data-[state=on]:bg-foreground data-[state=on]:text-background"
+                                >
                                     {label}
                                 </ToggleGroupItem>
                             ))}
@@ -286,8 +337,15 @@ export function GalleryFilters() {
                             onValueChange={(val) => val && setDraft((d) => ({ ...d, active: val as Filters["active"] }))}
                             className="grid grid-cols-3 gap-1.5"
                         >
-                            {[{ value: "all", label: "All" }, { value: "true", label: "In store" }, { value: "false", label: "Out store" }].map(({ value, label }) => (
-                                <ToggleGroupItem value={value} className="h-8 text-xs bg-secondary data-[state=on]:bg-foreground data-[state=on]:text-background">
+                            {[
+                                { value: "all", label: "All" },
+                                { value: "true", label: "In store" },
+                                { value: "false", label: "Out store" },
+                            ].map(({ value, label }) => (
+                                <ToggleGroupItem
+                                    value={value}
+                                    className="h-8 text-xs bg-secondary data-[state=on]:bg-foreground data-[state=on]:text-background"
+                                >
                                     {label}
                                 </ToggleGroupItem>
                             ))}
@@ -305,9 +363,12 @@ export function GalleryFilters() {
                             {[
                                 { value: "all", label: "All" },
                                 { value: "out_of_stock", label: "Out of stock" },
-                                { value: "in_stock", label: "In stock" }
+                                { value: "in_stock", label: "In stock" },
                             ].map(({ value, label }) => (
-                                <ToggleGroupItem value={value} className="h-8 text-xs bg-secondary data-[state=on]:bg-foreground data-[state=on]:text-background">
+                                <ToggleGroupItem
+                                    value={value}
+                                    className="h-8 text-xs bg-secondary data-[state=on]:bg-foreground data-[state=on]:text-background"
+                                >
                                     {label}
                                 </ToggleGroupItem>
                             ))}
@@ -334,6 +395,6 @@ export function GalleryFilters() {
                     </Button>
                 </div>
             </div>
-        </SheetDrawer >
-    )
+        </SheetDrawer>
+    );
 }
