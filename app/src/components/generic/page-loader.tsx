@@ -1,5 +1,6 @@
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/utils/cn";
 
 type LoaderVariant = "list" | "grid" | "detail" | "inline" | "cart" | "product-list" | "product-section" | "radio" | "box" | "account" | "card";
 
@@ -8,6 +9,8 @@ interface PageLoaderProps {
     rows?: number;
     cols?: number;
     className?: string;
+    containerClassName?: string;
+    itemClassName?: string;
 }
 
 function BoxLoader() {
@@ -65,12 +68,12 @@ function ListLoader({ rows = 6 }: { rows?: number }) {
     );
 }
 
-function GridLoader({ rows = 4 }: { rows?: number }) {
+function GridLoader({ rows = 4, containerClassName = "", itemClassName = "" }: { rows?: number, containerClassName?: string, itemClassName?: string }) {
     const count = 2 * rows;
     return (
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+        <div className={cn("grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3", containerClassName)}>
             {Array.from({ length: count }).map((_, i) => (
-                <div key={i} className="rounded-xl border border-border overflow-hidden bg-card">
+                <div key={i} className={cn("rounded-xl border border-border overflow-hidden bg-card", itemClassName)}>
                     <Skeleton className="w-full aspect-gallery" />
                     <div className="p-3 flex flex-col gap-1.5">
                         <Skeleton className="h-3 w-4/5" />
@@ -232,11 +235,11 @@ function CardLoader() {
     );
 }
 
-export function PageLoader({ variant = "list", rows, className = "" }: PageLoaderProps) {
+export function PageLoader({ variant = "list", rows, className = "", containerClassName = "", itemClassName = "" }: PageLoaderProps) {
     return (
         <div className={className}>
             {variant === "list" && <ListLoader rows={rows} />}
-            {variant === "grid" && <GridLoader rows={rows} />}
+            {variant === "grid" && <GridLoader rows={rows} containerClassName={containerClassName} itemClassName={itemClassName} />}
             {variant === "detail" && <DetailLoader />}
             {variant === "inline" && <InlineLoader />}
             {variant === "cart" && <CartLoader />}

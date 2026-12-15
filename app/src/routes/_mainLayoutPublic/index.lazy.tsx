@@ -53,7 +53,7 @@ function Home() {
                         <h2 className="font-display text-xl font-semibold">For You</h2>
                         <p className="text-xs text-muted-foreground">Personalized picks based on your style</p>
                     </div>
-                    <Suspense fallback={<PageLoader variant="grid" />}>
+                    <Suspense fallback={<PageLoader variant="grid" containerClassName="gap-0" itemClassName="rounded-none" />}>
                         <ProductFeed />
                     </Suspense>
                 </div>

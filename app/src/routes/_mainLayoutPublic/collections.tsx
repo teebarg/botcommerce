@@ -66,7 +66,7 @@ function RouteComponent() {
                 <main className="w-full flex-1 relative rounded-xl">
                     <ChristmasBanner />
                     <FilterChips />
-                    <Suspense fallback={<PageLoader variant="grid" />}>
+                    <Suspense fallback={<PageLoader variant="grid" containerClassName="gap-0" itemClassName="rounded-none" />}>
                         <ProductFeed params={{ ...search }} />
                     </Suspense>
                 </main>

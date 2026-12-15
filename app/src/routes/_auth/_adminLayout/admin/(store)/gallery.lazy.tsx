@@ -200,10 +200,10 @@ function RouteComponent() {
                 </div>
             </div>
             {isPending ? (
-                <PageLoader variant="grid" />
+                <PageLoader variant="grid" containerClassName="gap-0" itemClassName="rounded-none" />
             ) : items.length > 0 ? (
                 <InfiniteResourceList
-                    className={cn("space-y-0 mb-8 w-full grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5", viewMode === "grid" ? "" : "grid-cols-1")}
+                    className={cn("space-y-0 w-full grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5", viewMode === "grid" ? "" : "grid-cols-1")}
                     items={items}
                     onLoadMore={fetchNextPage}
                     hasMore={hasNextPage}
@@ -218,7 +218,7 @@ function RouteComponent() {
                             onClick={handleClick}
                         />
                     )}
-                    loader={<PageLoader variant="grid" />}
+                    loader={<PageLoader variant="grid" containerClassName="gap-0" itemClassName="rounded-none" />}
                 />
             ) : (
                 <EmptyState title="No images found" description="Please upload images or adjust your search filters." />
