@@ -14,7 +14,7 @@ MODE ?= core
 ifeq ($(MODE),all)
 SERVICES := frontend backend agent worker
 else
-SERVICES := frontend backend worker
+SERVICES := frontend backend agent worker
 endif
 
 # ==========================================
