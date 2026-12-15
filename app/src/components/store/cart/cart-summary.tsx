@@ -75,7 +75,7 @@ const CartSummary: React.FC<{ className?: string; showSecured?: boolean }> = ({ 
                         type="button"
                         onClick={orderViaWhatsApp}
                         disabled={!whatsapp}
-                        className="w-full flex items-center justify-center gap-2 rounded-lg border border-emerald-700 py-3 text-sm font-medium text-emerald-800 transition-colors hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="w-full flex items-center justify-center gap-2 rounded-lg bg-emerald-800 py-3 text-sm font-medium text-white transition-colors disabled:cursor-not-allowed disabled:opacity-40"
                     >
                         <MessageCircle className="w-4 h-4" />
                         Order via WhatsApp
