@@ -115,35 +115,53 @@ class L1Cache:
 
 
 async def run_l1_invalidation_listener(redis: Redis, l1: L1Cache) -> None:
-    """Background task — one per worker process. Subscribes to the
-    invalidation channel and evicts matching keys from this process's L1.
-    Redis DEL only clears the shared store; this is what keeps every
-    sibling worker's local cache in sync with it. Must be started in
-    every worker, not just one."""
-    pubsub = redis.pubsub()
-    await pubsub.subscribe(L1_INVALIDATE_CHANNEL, WS_INVALIDATE_CHANNEL, WS_BROADCAST_CHANNEL)
-    try:
-        async for message in pubsub.listen():
-            if message["type"] != "message":
-                continue
+    """Background task — one per worker process. Subscribes to the pub/sub channels and
+    (a) evicts matching keys from this process's L1, (b) forwards websocket messages to this
+    process's sockets. Must be started in every worker, not just one.
+
+    Managed Redis drops idle/long-lived subscriber connections (restarts, failovers, idle
+    timeouts). Without the reconnect loop the first drop killed this task silently: that worker
+    stopped forwarding websocket messages and stopped evicting L1 until the next deploy."""
+    channels = (L1_INVALIDATE_CHANNEL, WS_INVALIDATE_CHANNEL, WS_BROADCAST_CHANNEL)
+    backoff = 1.0
+    while True:
+        pubsub = redis.pubsub()
+        try:
+            await pubsub.subscribe(*channels)
+            logger.info("[Pubsub] Listener subscribed")
+            # Anything published while we were disconnected is lost, so don't trust L1.
+            l1.clear()
+            backoff = 1.0
+            async for message in pubsub.listen():
+                if message["type"] != "message":
+                    continue
+                try:
+                    channel = message["channel"]
+                    if isinstance(channel, bytes):
+                        channel = channel.decode()
+                    payload = json.loads(message["data"])
+                    if channel == WS_INVALIDATE_CHANNEL:
+                        _fan_out({"keys": payload}, "invalidate")
+                    elif channel == WS_BROADCAST_CHANNEL:
+                        _fan_out(payload.get("data") or {}, payload.get("type", "broadcast"))
+                    elif payload == "__ALL__":
+                        l1.clear()
+                    else:
+                        l1.delete(*payload)
+                except Exception as e:
+                    logger.error(f"[Pubsub] Bad message: {e}", exc_info=True)
+            logger.warning("[Pubsub] Listener stream ended; reconnecting")
+        except asyncio.CancelledError:
+            raise
+        except Exception as e:
+            logger.error(f"[Pubsub] Listener lost its connection: {e}; retrying in {backoff:.0f}s", exc_info=True)
+        finally:
             try:
-                channel = message["channel"]
-                if isinstance(channel, bytes):
-                    channel = channel.decode()
-                payload = json.loads(message["data"])
-                if channel == WS_INVALIDATE_CHANNEL:
-                    _fan_out({"keys": payload}, "invalidate")
-                elif channel == WS_BROADCAST_CHANNEL:
-                    _fan_out(payload.get("data") or {}, payload.get("type", "broadcast"))
-                elif payload == "__ALL__":
-                    l1.clear()
-                else:
-                    l1.delete(*payload)
-            except Exception as e:
-                logger.error(f"[L1Cache] Bad invalidation message: {e}", exc_info=True)
-    finally:
-        await pubsub.unsubscribe(L1_INVALIDATE_CHANNEL, WS_INVALIDATE_CHANNEL, WS_BROADCAST_CHANNEL)
-        await pubsub.aclose()
+                await pubsub.aclose()
+            except Exception:
+                pass
+        await asyncio.sleep(backoff)
+        backoff = min(backoff * 2, 30.0)
 
 
 class CacheService:

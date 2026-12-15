@@ -75,7 +75,7 @@ async def websocket(ws: WebSocket) -> None:
                         "path": "/",
                         "updated_at": str(int(time.time()))
                     }
-                    if await manager.promote_connection(old_id=app_session_id, new_id=user_id, metadata=metadata):
+                    if await manager.promote_connection(old_id=app_session_id, new_id=user_id, metadata=metadata, websocket=ws):
                         chat_session_id = await redis.get(f"chat_session:{app_session_id}")
                         if chat_session_id:
                             await redis.set(f"chat_user:{chat_session_id}", user_id)
@@ -106,5 +106,5 @@ async def websocket(ws: WebSocket) -> None:
     except Exception as e:
         logger.debug(f"Unexpected error in websocket handler: {e}")
     finally:
-        await manager.disconnect(user_id or app_session_id)
+        await manager.disconnect(user_id or app_session_id, ws)
         manager.schedule_sessions_broadcast()
