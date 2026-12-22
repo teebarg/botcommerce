@@ -25,7 +25,7 @@ const METHOD_ORDER: PaymentMethod[] = [PaymentMethod.PAYSTACK, PaymentMethod.BAN
 
 const METHOD_DESCRIPTION: Partial<Record<PaymentMethod, string>> = {
     [PaymentMethod.PAYSTACK]: "Card, bank transfer or USSD · confirmed instantly",
-    [PaymentMethod.BANK_TRANSFER]: "Transfer from your bank app · we confirm it manually",
+    [PaymentMethod.BANK_TRANSFER]: "Transfer from your bank app",
 };
 
 const PaymentStep: React.FC<PaymentStepProps> = ({ cart, onBack }) => {
