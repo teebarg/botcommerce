@@ -67,10 +67,8 @@ const StoreMenuComp: React.FC = () => {
                         <NavLink href="/contact-us" title="Contact Us" />
                         <NavLink href="/card" title="Business Card" />
                     </div>
-                    <div className="mt-8">
+                    <div className="mt-8 flex justify-between items-center">
                         <ThemeToggle />
-                    </div>
-                    <div className="mt-4 mb-2 block md:hidden">
                         <UserDropdown />
                     </div>
                 </div>
