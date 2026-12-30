@@ -8,6 +8,7 @@ import { CreditCard, Heart, Home, LayoutGrid, MenuIcon, User2, User as UserIcon 
 import { Separator } from "@/components/ui/separator";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserDropdown } from "@/components/user-dropdown";
+import GetApp from "@/components/get-app";
 import { TAB_ITEM_CLASS, TabIcon } from "./TabIcon";
 
 interface NavLinkProp {
@@ -73,6 +74,7 @@ const StoreMenuComp: React.FC = () => {
                     <div className="mt-4 mb-2 block md:hidden">
                         <UserDropdown />
                     </div>
+                    <GetApp className="mt-4 self-start" />
                 </div>
             </DrawerContent>
         </Drawer>

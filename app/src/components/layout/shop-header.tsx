@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { Link, useRouteContext } from "@tanstack/react-router";
-import { ShoppingBag, Heart, HeartOff, ArrowRight } from "lucide-react";
+import { Link } from "@tanstack/react-router";
+import { ShoppingBag, Heart, ArrowRight } from "lucide-react";
 import { SearchDialog } from "@/components/store/search-dialog";
 import { CartComponent } from "@/components/store/cart/cart-component";
 import { UserDropdown } from "@/components/user-dropdown";
@@ -14,7 +14,6 @@ import { useCart } from "@/providers/cart-provider";
 import { SantaHat } from "@/components/season/santa-hat";
 
 const StoreNavbar = () => {
-    const { isAuthenticated } = useRouteContext({ strict: false });
     const { shop_name } = useConfig();
     const { cart, cartCount } = useCart();
     const navRef = useRef<HTMLDivElement>(null);
@@ -52,7 +51,7 @@ const StoreNavbar = () => {
                         {cartCount > 0 ? (
                             <div className="relative rounded-full p-[1.5px] max-w-full overflow-hidden">
                                 <span
-                                    className="absolute inset-[-50%] animate-border-spin"
+                                    className="absolute inset-[-50%] animate-border-spin motion-reduce:animate-none"
                                     style={{
                                         background: "conic-gradient(from 0deg, transparent 0%, transparent 60%, white 85%, transparent 100%)",
                                     }}
@@ -67,7 +66,7 @@ const StoreNavbar = () => {
                                         {currency(cart?.subtotal ?? 0)}
                                     </span>
                                     <span className="w-6 h-6 rounded-full bg-primary-foreground/15 flex items-center justify-center shrink-0">
-                                        <ArrowRight className="w-3.5 h-3.5 text-primary-foreground animate-icon-bounce" />
+                                        <ArrowRight className="w-3.5 h-3.5 text-primary-foreground animate-icon-bounce motion-reduce:animate-none" />
                                     </span>
                                 </LocalizedClientLink>
                             </div>
@@ -77,8 +76,13 @@ const StoreNavbar = () => {
                     </div>
                     <div className="flex items-center gap-1.5 pr-2 shrink-0">
                         <SearchDialog />
-                        <GetApp />
-                        <UserDropdown />
+                        <LocalizedClientLink
+                            aria-label="Wishlist"
+                            href="/wishlist"
+                            className="flex h-10 w-10 items-center justify-center rounded-md active:scale-95 transition-transform"
+                        >
+                            <Heart className="h-6 w-6" />
+                        </LocalizedClientLink>
                     </div>
                 </div>
 
@@ -96,7 +100,7 @@ const StoreNavbar = () => {
                             className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors"
                             href="/collections"
                         >
-                            Explore
+                            Shop
                         </LocalizedClientLink>
                     </div>
 
@@ -107,19 +111,13 @@ const StoreNavbar = () => {
                     <div className="flex gap-3 items-center">
                         <CartComponent />
                         <ThemeToggle />
-                        {isAuthenticated ? (
-                            <LocalizedClientLink
-                                aria-label="go to wishlist"
-                                className="flex items-center justify-center rounded-md h-10 w-10"
-                                href={"/wishlist"}
-                            >
-                                <Heart className="h-5 w-5" />
-                            </LocalizedClientLink>
-                        ) : (
-                            <div className="flex items-center justify-center rounded-md h-10 w-10 hover:bg-accent text-muted-foreground">
-                                <HeartOff className="h-5 w-5" />
-                            </div>
-                        )}
+                        <LocalizedClientLink
+                            aria-label="Wishlist"
+                            className="flex items-center justify-center rounded-md h-10 w-10 hover:bg-muted transition-colors"
+                            href="/wishlist"
+                        >
+                            <Heart className="h-5 w-5" />
+                        </LocalizedClientLink>
                         <GetApp />
                         <UserDropdown />
                     </div>

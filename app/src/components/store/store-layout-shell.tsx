@@ -3,6 +3,7 @@ import ButtonNav from "@/components/layout/bottom-navbar";
 import { ChatBubble } from "@/components/store/chat-widget/ChatBubble";
 import StoreNavbar from "@/components/layout/shop-header";
 import { LazyInView } from "@/components/LazyInView";
+import { AppStatusBanners } from "@/components/get-app";
 const Footer = React.lazy(() => import("@/components/layout/footer"));
 
 interface StoreLayoutShellProps {
@@ -13,15 +14,14 @@ export function StoreLayoutShell({ children }: StoreLayoutShellProps) {
     return (
         <div className="flex flex-col min-h-screen">
             <StoreNavbar />
-            <main className="flex-1 flex flex-col pb-8">
-                {children}
-            </main>
+            <main className="flex-1 flex flex-col pb-8">{children}</main>
             <LazyInView>
-                <Suspense fallback={<div className="h-40 w-full animate-pulse bg-muted/10" />} >
+                <Suspense fallback={<div className="h-40 w-full animate-pulse bg-muted/10" />}>
                     <Footer />
                 </Suspense>
             </LazyInView>
             <ChatBubble />
+            <AppStatusBanners />
             <ButtonNav />
         </div>
     );

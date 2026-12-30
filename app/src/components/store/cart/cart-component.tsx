@@ -35,11 +35,18 @@ const CartComponent: React.FC<CartComponentProps> = ({ variant = "icon" }) => {
                 Cart
             </button>
         ) : (
-            <Button size="icon" variant="ghost" className={cn(cartCount > 0 && "text-accent")}>
+            <Button
+                size="icon"
+                variant="ghost"
+                aria-label={`Cart, ${cartCount} item${cartCount === 1 ? "" : "s"}`}
+                className={cn("relative", cartCount > 0 && "text-accent")}
+            >
                 <ShoppingCart className="w-7 h-7" />
-                <span className="absolute -top-1 -right-1 bg-accent text-accent-foreground text-xs w-5 h-5 rounded-full flex items-center justify-center font-medium">
-                    {cartCount}
-                </span>
+                {cartCount > 0 && (
+                    <span className="absolute -top-1 -right-1 bg-accent text-accent-foreground text-xs h-5 min-w-5 px-1 rounded-full flex items-center justify-center font-medium">
+                        {cartCount > 99 ? "99+" : cartCount}
+                    </span>
+                )}
             </Button>
         );
 

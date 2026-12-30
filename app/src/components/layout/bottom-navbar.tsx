@@ -1,7 +1,7 @@
 import type React from "react";
 import { useEffect, useRef } from "react";
 import { Link } from "@tanstack/react-router";
-import { Home, Search, User } from "lucide-react";
+import { Home, LayoutGrid, User } from "lucide-react";
 import StoreMenuComp from "./store-mobile-menu-drawer";
 import { CartComponent } from "@/components/store/cart/cart-component";
 import { TAB_ITEM_CLASS, TabIcon } from "./TabIcon";
@@ -15,7 +15,7 @@ interface NavLink {
 
 const NAV: NavLink[] = [
     { icon: Home, label: "Home", href: "/", exact: true },
-    { icon: Search, label: "Shop", href: "/collections" },
+    { icon: LayoutGrid, label: "Shop", href: "/collections" },
 ];
 
 const ButtonNav = () => {
