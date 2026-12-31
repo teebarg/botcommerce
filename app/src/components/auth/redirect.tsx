@@ -1,6 +1,6 @@
+import { trackCollections } from "@/lib/analytics";
 import { Navigate, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { trackCollections } from "@/lib/analytics";
 
 export function SignInRedirect(): React.ReactNode {
     const currentPath = useLocation({ select: (l) => l.pathname });

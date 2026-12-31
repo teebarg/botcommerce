@@ -7,11 +7,11 @@ export const Route = createLazyFileRoute("/_auth/_mainLayout/account")({
 });
 
 const navLinks = [
-    { href: "/account", icon: <Box className="h-6 w-6" />, label: "Overview", dataTestid: "overview-link" },
-    { href: "/account/profile", icon: <User className="h-6 w-6" />, label: "Profile", dataTestid: "addresses-link" },
-    { href: "/account/addresses", icon: <MapPin className="h-6 w-6" />, label: "Addresses", dataTestid: "addresses-link" },
-    { href: "/account/orders", icon: <Package className="h-6 w-6" />, label: "Orders", dataTestid: "orders-link" },
-    { href: "/account/referrals", icon: <Gift className="h-6 w-6" />, label: "Referrals", dataTestid: "referrals-link" },
+    { href: "/account", icon: <Box className="h-5 w-5" />, label: "Overview", dataTestid: "overview-link" },
+    { href: "/account/profile", icon: <User className="h-5 w-5" />, label: "Profile", dataTestid: "addresses-link" },
+    { href: "/account/addresses", icon: <MapPin className="h-5 w-5" />, label: "Addresses", dataTestid: "addresses-link" },
+    { href: "/account/orders", icon: <Package className="h-5 w-5" />, label: "Orders", dataTestid: "orders-link" },
+    { href: "/account/referrals", icon: <Gift className="h-5 w-5" />, label: "Referrals", dataTestid: "referrals-link" },
 ];
 
 function RouteComponent() {
@@ -26,9 +26,9 @@ function RouteComponent() {
                     {navLinks.map((link, idx: number) => (
                         <li key={idx}>
                             <Link
-                                activeProps={{ className: "text-accent" }}
+                                activeProps={{ className: "!text-foreground" }}
                                 activeOptions={{ exact: true }}
-                                className="text-xs font-semibold"
+                                className="text-xs font-semibold text-muted-foreground"
                                 data-testid={link.dataTestid}
                                 to={link.href}
                             >

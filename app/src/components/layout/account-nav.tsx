@@ -1,35 +1,29 @@
-import { Gift, MapPin, Package, User } from "lucide-react";
 import LocalizedClientLink from "@/components/ui/link";
 
 const AccountNav = () => {
     const navLinks = [
         {
             href: "/account",
-            icon: <User className="h-8 w-8" />,
             label: "Overview",
             dataTestid: "overview-link",
         },
         {
             href: "/account/profile",
-            icon: <User className="h-8 w-8" />,
             label: "Profile",
             dataTestid: "addresses-link",
         },
         {
             href: "/account/addresses",
-            icon: <MapPin className="h-8 w-8" />,
             label: "Addresses",
             dataTestid: "addresses-link",
         },
         {
             href: "/account/orders",
-            icon: <Package className="h-8 w-8" />,
             label: "Orders",
             dataTestid: "orders-link",
         },
         {
             href: "/account/referrals",
-            icon: <Gift className="h-6 w-6" />,
             label: "Referrals",
             dataTestid: "referrals-link",
         },
@@ -61,7 +55,7 @@ type AccountNavLinkProps = {
 
 const AccountNavLink = ({ href, children, "data-testid": dataTestId }: AccountNavLinkProps) => {
     return (
-        <LocalizedClientLink active="text-primary font-semibold" className="text-muted-foreground" data-testid={dataTestId} href={href}>
+        <LocalizedClientLink active="!text-foreground font-semibold" className="text-muted-foreground" data-testid={dataTestId} href={href}>
             {children}
         </LocalizedClientLink>
     );
