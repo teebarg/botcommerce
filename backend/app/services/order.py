@@ -208,13 +208,18 @@ class OrderService:
                     }
                 )
                 await tx.cartitem.delete_many(where={"cart_id": cart.id})
+                cart_reset_data: dict[str, Any] = {
+                    "coupon_id": None,
+                    "coupon_code": None,
+                    "discount_amount": 0,
+                    "wallet_used": 0,
+                }
+                if cart.payment_method == "WALLET":
+                    cart_reset_data["payment_method"] = None
+
                 await tx.cart.update(
                     where={"id": cart.id},
-                    data={
-                        "coupon_id": None,
-                        "coupon_code": None,
-                        "discount_amount": 0,
-                    },
+                    data=cart_reset_data,
                 )
                 await tx.payment.create(
                     data={
