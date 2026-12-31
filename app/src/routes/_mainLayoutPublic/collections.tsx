@@ -12,7 +12,6 @@ import { productFeedInfiniteQuery } from "@/queries/user.queries";
 import { useAutoHideChrome } from "@/hooks/useAutoHideChrome";
 import { APP_URL } from "@/utils";
 import { seo } from "@/utils/seo";
-import { ChristmasBanner } from "@/components/season/christmas-banner";
 
 export const Route = createFileRoute("/_mainLayoutPublic/collections")({
     validateSearch: FeedQuerySchema,
@@ -64,7 +63,6 @@ function RouteComponent() {
                     </div>
                 </aside>
                 <main className="w-full flex-1 relative rounded-xl">
-                    <ChristmasBanner />
                     <FilterChips />
                     <Suspense fallback={<PageLoader variant="grid" containerClassName="gap-0" itemClassName="rounded-none" />}>
                         <ProductFeed params={{ ...search }} />

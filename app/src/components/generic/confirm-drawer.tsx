@@ -93,7 +93,7 @@ const ConfirmDrawer: React.FC<Props> = ({
                 </DialogHeader>
                 {content}
                 {!hideActionBtn && (
-                    <DialogFooter className="mt-6 gap-2">
+                    <DialogFooter className="mt-6">
                         <Button
                             onClick={handleCancel}
                             variant="outline" className="text-muted-foreground border-muted"

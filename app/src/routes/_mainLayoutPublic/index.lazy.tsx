@@ -2,7 +2,6 @@ import { PageLoader } from "@/components/generic/page-loader";
 import HeroSection from "@/components/hero-section";
 import { LazyInView } from "@/components/LazyInView";
 import PromotionalBanner from "@/components/promotion";
-import { ChristmasBanner } from "@/components/season/christmas-banner";
 import { ProductFeed } from "@/components/store/collections/product-feed";
 import NewArrivals from "@/components/store/home/arrival";
 import CategoriesWithProductsSection from "@/components/store/home/categories-products";
@@ -13,7 +12,6 @@ import CategoriesSection from "@/components/store/landing/category-section";
 import ContactSection from "@/components/store/landing/contact-section";
 import NewsletterSection from "@/components/store/landing/newsletter-section";
 import SaleBanner from "@/components/store/sale-banner";
-import { isChristmasSeason } from "@/lib/season";
 import { createLazyFileRoute } from "@tanstack/react-router";
 import { Suspense } from "react";
 
@@ -26,7 +24,7 @@ function Home() {
 
     return (
         <div className="animate-in fade-in-50 duration-300">
-            {isChristmasSeason() ? <ChristmasBanner className="rounded-none py-3" cta={{ to: "/collections", label: "Shop" }} /> : <SaleBanner />}
+            <SaleBanner />
             <CategoriesSection />
             <Suspense fallback={<PageLoader variant="product-section" />}>
                 <NewArrivals />

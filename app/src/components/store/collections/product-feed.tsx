@@ -94,7 +94,7 @@ export function ProductFeed({ params }: Props) {
                 <InfiniteList hasMore={!!hasNextPage} isLoading={isFetchingNextPage} onLoadMore={fetchNextPage}>
                     <div
                         className={cn(
-                            "grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-1 px-0.5",
+                            "grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 md:gap-1 px-0.5",
                             view === "list" ? "grid-cols-1" : "grid-cols-2"
                         )}
                     >
