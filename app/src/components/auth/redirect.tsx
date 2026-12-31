@@ -1,9 +1,14 @@
+import { trackCollections } from "@/lib/analytics";
 import { Navigate, useLocation } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 export function SignInRedirect(): React.ReactNode {
     const currentPath = useLocation({ select: (l) => l.pathname });
     const [target] = useState(currentPath);
+
+    useEffect(() => {
+        if (target === "/checkout") trackCollections("col_signin_wall");
+    }, [target]);
 
     return (
         <>

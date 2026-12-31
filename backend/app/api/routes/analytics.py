@@ -44,6 +44,19 @@ FUNNELS: dict[str, list[str]] = {
         "card_click_email",
         "card_no_click",
     ],
+    # /collections campaign. Counted once per browser tab session, so read each step
+    # as "share of visitors" (share_of_first), not as a strict step-by-step chain.
+    "collections": [
+        "col_viewed",
+        "col_scrolled_more",
+        "col_photos_opened",
+        "col_options_opened",
+        "col_add_clicked",
+        "col_whatsapp_clicked",
+        "col_checkout_clicked",
+        "col_signin_wall",
+        "col_checkout_reached",
+    ],
     "sales": [
         "product_added_to_cart",
         "checkout_started",
@@ -118,6 +131,8 @@ async def funnel(cache_srv: CacheDep, name: str):
             step["conversion_from_previous"] = (
                 round(counts[event] / prev_count, 3) if prev_count else None
             )
+        first_count = counts[events[0]]
+        step["share_of_first"] = round(counts[event] / first_count, 3) if first_count else None
         steps.append(step)
 
     first, last = counts[events[0]], counts[events[-1]]

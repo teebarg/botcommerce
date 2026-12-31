@@ -104,6 +104,15 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
                 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
                 <link rel="manifest" href="/manifest.webmanifest" />
+                {import.meta.env.PROD && import.meta.env.VITE_CLARITY_ID && (
+                    <script
+                        dangerouslySetInnerHTML={{
+                            __html: `(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script",${JSON.stringify(
+                                import.meta.env.VITE_CLARITY_ID
+                            )});`,
+                        }}
+                    />
+                )}
                 <script
                     dangerouslySetInnerHTML={{
                         __html: `
@@ -146,9 +155,7 @@ function RootDocument({ children }: { children: React.ReactNode }) {
                         },
                     }}
                 />
-                {import.meta.env.MODE !== "production" && (
-                    <SafeAreaDebug />
-                )}
+                {import.meta.env.MODE !== "production" && <SafeAreaDebug />}
                 {process.env.NODE_ENV === "production" && <Analytics />}
                 <Scripts />
             </body>

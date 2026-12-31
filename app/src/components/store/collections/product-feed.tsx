@@ -12,6 +12,7 @@ import { OptionsSheet } from "@/components/store/products/options-sheet";
 import { cn } from "@/utils/cn";
 import { toSelectedItem, useQuickOrderSelection } from "@/hooks/useQuickOrderSelection";
 import FloatingActionDeck from "./floating-deck";
+import { trackCollections } from "@/lib/analytics";
 
 interface Props {
     params?: FeedQuery;
@@ -40,6 +41,15 @@ export function ProductFeed({ params }: Props) {
         });
     }, [items, products]);
 
+    useEffect(() => {
+        trackCollections("col_viewed");
+    }, []);
+
+    const pageCount = data.pages.length;
+    useEffect(() => {
+        if (pageCount > 1) trackCollections("col_scrolled_more");
+    }, [pageCount]);
+
     const hideNav = selectedItems.length > 0;
     useEffect(() => {
         if (!hideNav) return;
@@ -58,13 +68,20 @@ export function ProductFeed({ params }: Props) {
     toggleRef.current = toggle;
     const handleProductClick = useCallback(
         (product: ProductSearch) => {
+            trackCollections("col_photos_opened");
             setSelectedProduct(product);
             setOpen(true);
         },
         [setOpen]
     );
-    const handleSelect = useCallback((product: ProductSearch) => void toggleRef.current(toSelectedItem(product)), []);
-    const handleChoose = useCallback((product: ProductSearch) => setChoosingProduct(product), []);
+    const handleSelect = useCallback((product: ProductSearch) => {
+        trackCollections("col_add_clicked");
+        void toggleRef.current(toSelectedItem(product));
+    }, []);
+    const handleChoose = useCallback((product: ProductSearch) => {
+        trackCollections("col_options_opened");
+        setChoosingProduct(product);
+    }, []);
 
     if (products.length === 0) {
         return <NoProductsFound />;
@@ -104,7 +121,9 @@ export function ProductFeed({ params }: Props) {
                 showWhatsApp={false}
                 selectedIds={variantIds}
                 onConfirm={(variant) => {
-                    if (choosingProduct) void toggle(toSelectedItem(choosingProduct, variant));
+                    if (!choosingProduct) return;
+                    trackCollections("col_add_clicked");
+                    void toggle(toSelectedItem(choosingProduct, variant));
                 }}
             />
             <ImageLightbox

@@ -24,7 +24,8 @@ export function UserDropdown() {
                 onPointerEnter={preloadSignIn}
                 onFocus={preloadSignIn}
                 onTouchStart={preloadSignIn}
-                size="xxs"
+                size="md"
+                className="h-11 md:h-10"
             >
                 Sign In
             </Button>
@@ -34,7 +35,7 @@ export function UserDropdown() {
     return (
         <DropdownMenu open={isOpen} onOpenChange={setIsOpen}>
             <DropdownMenuTrigger asChild>
-                <Button size="iconOnly">
+                <Button size="icon" aria-label="Account menu" className="h-10 w-10 rounded-full bg-transparent p-0 hover:bg-muted">
                     <UserAvatar className="h-8 w-8" />
                 </Button>
             </DropdownMenuTrigger>
