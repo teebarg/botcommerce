@@ -11,7 +11,7 @@ import { PageLoader } from "@/components/generic/page-loader";
 import EmptyState from "@/components/generic/empty";
 import { BtnLink } from "@/components/ui/btnLink";
 import { ShoppingCart } from "lucide-react";
-import { track } from "@/lib/analytics";
+import { track, trackCollections } from "@/lib/analytics";
 
 export const Route = createLazyFileRoute("/_auth/checkout")({
     component: RouteComponent,
@@ -22,6 +22,7 @@ function RouteComponent() {
 
     useEffect(() => {
         if (!cart) return;
+        trackCollections("col_checkout_reached");
         track("checkout_started", { cart_id: cart.cart_number, value: cart.total });
     }, [cart]);
 

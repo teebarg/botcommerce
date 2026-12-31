@@ -8,6 +8,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { WhatsAppIcon } from "../card/icons";
 import { useConfig } from "@/providers/store-provider";
+import { trackCollections } from "@/lib/analytics";
 
 interface QuickOrderBarProps {
     items: SelectedItem[];
@@ -75,6 +76,7 @@ export function QuickOrderBar({ items, onRemove, onQuantityChange, onClear, isSy
 
     const sendToWhatsApp = () => {
         if (!items.length) return;
+        trackCollections("col_whatsapp_clicked");
         const base = whatsapp ? `https://wa.me/${whatsapp}` : "https://wa.me/";
         const url = `${base}?text=${encodeURIComponent(buildMessage(items, window.location.origin))}`;
         window.open(url, "_blank", "noopener,noreferrer");
@@ -82,6 +84,7 @@ export function QuickOrderBar({ items, onRemove, onQuantityChange, onClear, isSy
 
     const checkoutOnWebsite = async () => {
         if (!items.length || checkingOut || isSyncing) return;
+        trackCollections("col_checkout_clicked");
         setCheckingOut(true);
         try {
             setExpanded(false);
